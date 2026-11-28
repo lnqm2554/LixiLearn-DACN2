@@ -10,8 +10,8 @@ services:
     volumes:
       - ./ai-service:/app
     environment:
-      - ENV=development
-      - CORS_ORIGINS=${AI_ALLOWED_ORIGINS:-*}
+      ENV: development
+      CORS_ORIGINS: "*"
     restart: unless-stopped
     healthcheck:
       test:

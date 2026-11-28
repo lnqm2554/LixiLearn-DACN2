@@ -1,196 +1,268 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-native';
-import { useUserStore } from '../store/useUserStore';
-import { Award, Flame, Zap, Trophy, Crown, Sparkles, UserCheck } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Crown, Flame, Trophy } from 'lucide-react-native';
 import { theme } from '../constants/theme';
+import { useUserStore } from '../store/useUserStore';
 import { getCurrentWeekXP } from '../utils/leaderboard';
-
-interface StudentRank {
-  id: string;
-  name: string;
-  studentId: string;
-  streak: number;
-  xp: number;
-  weeklyXp: number;
-  isCurrentUser?: boolean;
-}
+import { subscribeToLeaderboard } from '../services/leaderboardCloud';
+import {
+  getLearnerRank,
+  getLeaderboardScore,
+  sortLeaderboardEntries,
+  type LeaderboardEntry,
+  type LeaderboardPeriod,
+} from '../services/leaderboardData';
 
 export default function LeaderboardScreen() {
   const user = useUserStore((state) => state.user);
   const xpHistory = useUserStore((state) => state.xpHistory);
-  const [filterType, setFilterType] = useState<'weekly' | 'allTime'>('weekly');
-  const currentUserWeeklyXP = getCurrentWeekXP(xpHistory);
+  const [period, setPeriod] = useState<LeaderboardPeriod>('weekly');
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const leaderboardData: StudentRank[] = [
-    { id: '1', name: 'Người học An', studentId: 'DEMO.001', streak: 12, xp: 620, weeklyXp: 170 },
-    { id: '2', name: 'Người học Bình', studentId: 'DEMO.002', streak: 9, xp: 510, weeklyXp: 140 },
-    { id: '3', name: 'Người học Chi', studentId: 'DEMO.003', streak: 8, xp: 480, weeklyXp: 125 },
-    {
-      id: 'user_current',
-      name: user.name,
-      studentId: 'DEMO.USER',
-      streak: user.streak,
-      xp: user.xp,
-      weeklyXp: currentUserWeeklyXP,
-      isCurrentUser: true,
-    },
-    { id: '4', name: 'Người học Dung', studentId: 'DEMO.004', streak: 6, xp: 390, weeklyXp: 110 },
-    { id: '5', name: 'Người học Hà', studentId: 'DEMO.005', streak: 5, xp: 340, weeklyXp: 95 },
-    { id: '6', name: 'Người học Khoa', studentId: 'DEMO.006', streak: 4, xp: 290, weeklyXp: 80 },
-  ];
-  leaderboardData.forEach((student) => {
-    student.xp = filterType === 'weekly' ? student.weeklyXp : student.xp;
-  });
-  leaderboardData.sort((a, b) => b.xp - a.xp);
+  useEffect(() => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    return subscribeToLeaderboard(
+      period,
+      (nextEntries) => {
+        setEntries(sortLeaderboardEntries(nextEntries, period));
+        setIsLoading(false);
+      },
+      (error) => {
+        console.error('[Leaderboard] Unable to load rankings:', error);
+        setErrorMessage(error.message);
+        setIsLoading(false);
+      }
+    );
+  }, [period]);
 
-  const currentUserRank = leaderboardData.findIndex((s) => s.isCurrentUser) + 1;
-
-  const top1 = leaderboardData[0];
-  const top2 = leaderboardData[1];
-  const top3 = leaderboardData[2];
+  const rank = getLearnerRank(entries, user.id);
+  const currentEntry = entries.find((entry) => entry.id === user.id);
+  const currentScore = currentEntry
+    ? getLeaderboardScore(currentEntry, period)
+    : period === 'weekly'
+      ? getCurrentWeekXP(xpHistory)
+      : user.xp;
+  const podium = entries.slice(0, 3);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Header Tabs (Tuần này / Toàn thời gian) */}
-      <View style={styles.tabSwitchContainer}>
-        <TouchableOpacity
-          style={[styles.tabButton, filterType === 'weekly' && styles.tabButtonActive]}
-          onPress={() => setFilterType('weekly')}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.tabButtonText, filterType === 'weekly' && styles.tabButtonTextActive]}>
-            Tuần thi đua này
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabButton, filterType === 'allTime' && styles.tabButtonActive]}
-          onPress={() => setFilterType('allTime')}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.tabButtonText, filterType === 'allTime' && styles.tabButtonTextActive]}>
-            Bảng vàng toàn khóa
-          </Text>
-        </TouchableOpacity>
-      </View>
-      <Text style={styles.demoNotice}>
-        Bảng xếp hạng hiện dùng dữ liệu minh họa; XP của bạn được tính từ hoạt động trên thiết bị này.
-      </Text>
-
-      {/* Podium Top 3 Học viên Xuất sắc */}
-      <View style={styles.podiumContainer}>
-        {/* Top 2 */}
-        {top2 && (
-          <View style={[styles.podiumItem, styles.podiumSilver]}>
-            <View style={styles.podiumBadge}>
-              <Text style={styles.silverBadgeText}>2</Text>
-            </View>
-            <Text style={styles.podiumName} numberOfLines={1}>{top2.name.split(' ').slice(-2).join(' ')}</Text>
-            <Text style={styles.podiumXp}>{top2.xp} XP</Text>
-            <View style={[styles.podiumPillar, { height: 75, backgroundColor: '#E2E8F0' }]}>
-              <Text style={styles.pillarLabel}>🥈 Bạc</Text>
-            </View>
-          </View>
-        )}
-
-        {/* Top 1 */}
-        {top1 && (
-          <View style={[styles.podiumItem, styles.podiumGold]}>
-            <Crown size={24} color="#D97706" style={styles.crownIcon} />
-            <View style={[styles.podiumBadge, { backgroundColor: '#FDE68A' }]}>
-              <Text style={[styles.goldBadgeText, { color: '#B45309' }]}>1</Text>
-            </View>
-            <Text style={[styles.podiumName, { fontWeight: '800' }]} numberOfLines={1}>
-              {top1.name.split(' ').slice(-2).join(' ')}
-            </Text>
-            <Text style={[styles.podiumXp, { color: theme.colors.primary }]}>{top1.xp} XP</Text>
-            <View style={[styles.podiumPillar, { height: 100, backgroundColor: '#FEF3C7' }]}>
-              <Text style={styles.pillarLabel}>🥇 Quán quân</Text>
-            </View>
-          </View>
-        )}
-
-        {/* Top 3 */}
-        {top3 && (
-          <View style={[styles.podiumItem, styles.podiumBronze]}>
-            <View style={[styles.podiumBadge, { backgroundColor: '#FFEDD5' }]}>
-              <Text style={[styles.bronzeBadgeText, { color: '#C2410C' }]}>3</Text>
-            </View>
-            <Text style={styles.podiumName} numberOfLines={1}>{top3.name.split(' ').slice(-2).join(' ')}</Text>
-            <Text style={styles.podiumXp}>{top3.xp} XP</Text>
-            <View style={[styles.podiumPillar, { height: 55, backgroundColor: '#FED7AA' }]}>
-              <Text style={styles.pillarLabel}>🥉 Đồng</Text>
-            </View>
-          </View>
-        )}
+      <View style={styles.periodSwitch}>
+        <PeriodButton
+          active={period === 'weekly'}
+          label="Tuần này"
+          onPress={() => setPeriod('weekly')}
+        />
+        <PeriodButton
+          active={period === 'allTime'}
+          label="Toàn khóa"
+          onPress={() => setPeriod('allTime')}
+        />
       </View>
 
-      {/* Current User Status Banner */}
+      <View style={styles.liveLabel}>
+        <View style={styles.liveDot} />
+        <Text style={styles.liveLabelText}>Thứ hạng đồng bộ trực tiếp từ Firebase</Text>
+      </View>
+
+      {errorMessage ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.errorText}>
+            Không thể tải bảng xếp hạng: {errorMessage}
+          </Text>
+        </View>
+      ) : null}
+
+      {isLoading ? (
+        <View style={styles.stateCard}>
+          <ActivityIndicator color={theme.colors.primary} />
+          <Text style={styles.stateText}>Đang tải thứ hạng...</Text>
+        </View>
+      ) : entries.length === 0 && !errorMessage ? (
+        <View style={styles.stateCard}>
+          <Trophy size={34} color={theme.colors.primary} />
+          <Text style={styles.emptyTitle}>Bắt đầu cuộc đua học tập</Text>
+          <Text style={styles.stateText}>
+            Hoàn thành một lượt học để ghi điểm. Các thành viên khác sẽ xuất hiện khi họ
+            đăng nhập và tham gia học.
+          </Text>
+        </View>
+      ) : null}
+
+      {!isLoading && podium.length > 0 ? (
+        <View style={styles.podiumCard}>
+          <Text style={styles.sectionEyebrow}>
+            {period === 'weekly' ? 'THÀNH TÍCH TUẦN NÀY' : 'THÀNH TÍCH TÍCH LŨY'}
+          </Text>
+          <View style={styles.podium}>
+            {podium[1] ? (
+              <PodiumItem
+                entry={podium[1]}
+                period={period}
+                place={2}
+                currentUserId={user.id}
+              />
+            ) : <View style={styles.podiumItem} />}
+            {podium[0] ? (
+              <PodiumItem
+                entry={podium[0]}
+                period={period}
+                place={1}
+                currentUserId={user.id}
+              />
+            ) : null}
+            {podium[2] ? (
+              <PodiumItem
+                entry={podium[2]}
+                period={period}
+                place={3}
+                currentUserId={user.id}
+              />
+            ) : <View style={styles.podiumItem} />}
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.currentUserCard}>
         <View style={styles.currentUserLeft}>
           <View style={styles.currentRankBadge}>
-            <Text style={styles.currentRankText}>#{currentUserRank}</Text>
+            <Text style={styles.currentRankText}>
+              {rank ? `#${rank}` : entries.length >= 100 ? '100+' : '—'}
+            </Text>
           </View>
-          <View>
+          <View style={styles.currentUserInfo}>
             <Text style={styles.currentUserName}>{user.name} (Bạn)</Text>
-            <Text style={styles.currentUserSub}>Cố thêm một chút để vào Top 3 nhé!</Text>
+            <Text style={styles.currentUserSub}>
+              {rank
+                ? 'Thứ hạng của bạn'
+                : entries.length >= 100
+                  ? 'Ngoài top 100 · tiếp tục học để tăng điểm'
+                  : 'Điểm sẽ đồng bộ sau hoạt động học tiếp theo'}
+            </Text>
           </View>
         </View>
         <View style={styles.currentUserRight}>
-          <Text style={styles.currentUserXp}>
-            {filterType === 'weekly' ? currentUserWeeklyXP : user.xp} XP
-          </Text>
+          <Text style={styles.currentUserXp}>{currentScore} XP</Text>
           <View style={styles.streakSmall}>
             <Flame size={14} color={theme.colors.streakText} />
-            <Text style={styles.streakSmallText}>{user.streak}d</Text>
+            <Text style={styles.streakSmallText}>{user.streak} ngày</Text>
           </View>
         </View>
       </View>
 
-      {/* Full Leaderboard List */}
       <View style={styles.listCard}>
-        <Text style={styles.listTitle}>Danh sách người học minh họa</Text>
-        {leaderboardData.map((item, index) => {
-          const rank = index + 1;
+        <View style={styles.listHeader}>
+          <View>
+            <Text style={styles.listTitle}>
+              {period === 'weekly' ? 'Người học tích cực' : 'Bảng vàng toàn khóa'}
+            </Text>
+            <Text style={styles.listSubtitle}>
+              {entries.length} tài khoản{entries.length === 100 ? ' · hiển thị top 100' : ''}
+            </Text>
+          </View>
+          <Trophy size={20} color={theme.colors.primary} />
+        </View>
+
+        {entries.map((entry, index) => {
+          const isCurrentUser = entry.id === user.id;
           return (
             <View
-              key={item.id}
+              key={entry.id}
               style={[
                 styles.rankRow,
-                item.isCurrentUser && styles.rankRowActive,
-                index === leaderboardData.length - 1 && { borderBottomWidth: 0 },
+                isCurrentUser && styles.rankRowActive,
+                index === entries.length - 1 && styles.lastRankRow,
               ]}
             >
-              <View style={styles.rankNumberContainer}>
-                <Text
-                  style={[
-                    styles.rankNumberText,
-                    rank <= 3 && { fontWeight: '800', color: theme.colors.primary },
-                  ]}
-                >
-                  {rank}
+              <Text style={[styles.rankNumber, index < 3 && styles.topRankNumber]}>
+                {String(index + 1).padStart(2, '0')}
+              </Text>
+              <View style={styles.studentInfo}>
+                <Text style={[styles.studentName, isCurrentUser && styles.currentStudentName]}>
+                  {entry.displayName}{isCurrentUser ? ' · Bạn' : ''}
+                </Text>
+                <Text style={styles.studentCaption}>
+                  {period === 'weekly' ? 'XP trong tuần' : 'XP tích lũy'}
                 </Text>
               </View>
-
-              <View style={styles.studentInfoContainer}>
-                <Text style={[styles.studentName, item.isCurrentUser && { color: theme.colors.primary, fontWeight: '700' }]}>
-                  {item.name} {item.isCurrentUser && '✨'}
-                </Text>
-                <Text style={styles.studentId}>{item.studentId}</Text>
-              </View>
-
               <View style={styles.studentStats}>
                 <View style={styles.streakPill}>
-                  <Flame size={13} color={theme.colors.streakText} />
-                  <Text style={styles.streakPillText}>{item.streak} ngày</Text>
+                  <Flame size={12} color={theme.colors.streakText} />
+                  <Text style={styles.streakText}>{entry.streak} ngày</Text>
                 </View>
-                <Text style={styles.xpText}>{item.xp} XP</Text>
+                <Text style={styles.xpText}>{getLeaderboardScore(entry, period)} XP</Text>
               </View>
             </View>
           );
         })}
       </View>
+      <Text style={styles.footnote}>
+        Bảng hiển thị tên và điểm học tập; email và thông tin tài khoản không được công khai.
+      </Text>
     </ScrollView>
+  );
+}
+
+function PeriodButton({
+  active,
+  label,
+  onPress,
+}: {
+  active: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.periodButton, active && styles.periodButtonActive]}
+    >
+      <Text style={[styles.periodLabel, active && styles.periodLabelActive]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function PodiumItem({
+  entry,
+  period,
+  place,
+  currentUserId,
+}: {
+  entry: LeaderboardEntry;
+  period: LeaderboardPeriod;
+  place: number;
+  currentUserId: string;
+}) {
+  const color = place === 1 ? '#B7791F' : place === 2 ? '#64748B' : '#B45309';
+  const height = place === 1 ? 108 : place === 2 ? 82 : 64;
+
+  return (
+    <View style={[styles.podiumItem, place === 1 && styles.podiumWinner]}>
+      {place === 1 ? <Crown size={22} color={color} style={styles.crown} /> : null}
+      <View style={[styles.podiumBadge, { borderColor: `${color}55` }]}>
+        <Text style={[styles.podiumPlace, { color }]}>{place}</Text>
+      </View>
+      <Text style={styles.podiumName} numberOfLines={1}>{entry.displayName}</Text>
+      <Text style={styles.podiumXp}>
+        {getLeaderboardScore(entry, period)} XP{entry.id === currentUserId ? ' · Bạn' : ''}
+      </Text>
+      <View style={[styles.podiumPillar, { height, borderColor: `${color}44` }]}>
+        <Text style={[styles.podiumPillarLabel, { color }]}>
+          {place === 1 ? 'Quán quân' : place === 2 ? 'Hạng nhì' : 'Hạng ba'}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -199,181 +271,254 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  demoNotice: {
-    marginTop: -10,
-    marginBottom: 16,
-    color: theme.colors.textSecondary,
-    fontSize: 11,
-    textAlign: 'center',
-  },
   content: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 44,
   },
-  tabSwitchContainer: {
+  periodSwitch: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
     padding: 4,
-    marginBottom: 20,
+    borderRadius: 16,
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  tabButton: {
+  periodButton: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
     alignItems: 'center',
+    paddingVertical: 11,
+    borderRadius: 12,
   },
-  tabButtonActive: {
+  periodButtonActive: {
     backgroundColor: theme.colors.primaryLight,
   },
-  tabButtonText: {
-    fontSize: 13,
+  periodLabel: {
     color: theme.colors.textSecondary,
+    fontSize: 13,
     fontWeight: '600',
   },
-  tabButtonTextActive: {
+  periodLabelActive: {
     color: theme.colors.primary,
     fontWeight: '700',
   },
-  podiumContainer: {
+  liveLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 14,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#16A34A',
+  },
+  liveLabelText: {
+    color: theme.colors.textSecondary,
+    fontSize: 11,
+  },
+  errorCard: {
+    padding: 14,
+    marginBottom: 16,
+    borderRadius: 14,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  errorText: {
+    color: '#B91C1C',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  stateCard: {
+    alignItems: 'center',
+    gap: 12,
+    padding: 28,
+    marginBottom: 18,
+    borderRadius: 20,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  stateText: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  emptyTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  podiumCard: {
+    padding: 18,
+    paddingBottom: 0,
+    marginBottom: 18,
+    borderRadius: 22,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  sectionEyebrow: {
+    color: theme.colors.textMuted,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    textAlign: 'center',
+    marginBottom: 18,
+  },
+  podium: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
     gap: 8,
-    marginBottom: 24,
-    paddingHorizontal: 8,
   },
   podiumItem: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
-  podiumGold: {
-    zIndex: 2,
+  podiumWinner: {
+    zIndex: 1,
   },
-  podiumSilver: {},
-  podiumBronze: {},
-  crownIcon: {
+  crown: {
     marginBottom: 4,
   },
   podiumBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: 7,
+    borderWidth: 1,
+    backgroundColor: theme.colors.background,
   },
-  silverBadgeText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#475569',
-  },
-  goldBadgeText: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  bronzeBadgeText: {
+  podiumPlace: {
     fontSize: 14,
     fontWeight: '800',
   },
   podiumName: {
-    fontSize: 12,
-    fontWeight: '600',
+    maxWidth: '100%',
     color: theme.colors.textPrimary,
-    marginBottom: 2,
+    fontSize: 11,
+    fontWeight: '700',
     textAlign: 'center',
   },
   podiumXp: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: theme.colors.primary,
+    fontSize: 10,
     fontWeight: '700',
+    marginTop: 3,
     marginBottom: 8,
   },
   podiumPillar: {
     width: '100%',
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingTop: 8,
+    alignItems: 'center',
+    paddingTop: 10,
+    borderTopLeftRadius: 13,
+    borderTopRightRadius: 13,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    backgroundColor: '#FAF7F1',
   },
-  pillarLabel: {
-    fontSize: 11,
+  podiumPillarLabel: {
+    fontSize: 10,
     fontWeight: '700',
-    color: '#475569',
   },
   currentUserCard: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FEF4E8',
+    justifyContent: 'space-between',
+    padding: 15,
+    marginBottom: 18,
     borderRadius: 18,
-    padding: 16,
+    backgroundColor: '#FEF4E8',
     borderWidth: 1,
     borderColor: '#FBD38D',
-    marginBottom: 20,
   },
   currentUserLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1,
+    gap: 10,
+    minWidth: 0,
   },
   currentRankBadge: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    minWidth: 42,
+    alignItems: 'center',
+    paddingVertical: 7,
+    paddingHorizontal: 8,
     borderRadius: 12,
+    backgroundColor: theme.colors.primary,
   },
   currentRankText: {
     color: '#FFFDF9',
+    fontSize: 13,
     fontWeight: '800',
-    fontSize: 14,
+  },
+  currentUserInfo: {
+    flex: 1,
+    minWidth: 0,
   },
   currentUserName: {
-    fontSize: 14,
-    fontWeight: '700',
     color: theme.colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
   },
   currentUserSub: {
-    fontSize: 11,
     color: theme.colors.textSecondary,
-    marginTop: 2,
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 3,
   },
   currentUserRight: {
     alignItems: 'flex-end',
+    marginLeft: 8,
   },
   currentUserXp: {
-    fontSize: 16,
-    fontWeight: '800',
     color: theme.colors.primary,
+    fontSize: 15,
+    fontWeight: '800',
   },
   streakSmall: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    marginTop: 2,
+    marginTop: 3,
   },
   streakSmallText: {
-    fontSize: 11,
     color: theme.colors.streakText,
+    fontSize: 10,
     fontWeight: '600',
   },
   listCard: {
+    paddingHorizontal: 16,
+    paddingVertical: 17,
+    borderRadius: 21,
     backgroundColor: theme.colors.surface,
-    borderRadius: 22,
-    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
   listTitle: {
-    fontSize: 14,
-    fontWeight: '700',
     color: theme.colors.textPrimary,
-    marginBottom: 14,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  listSubtitle: {
+    color: theme.colors.textMuted,
+    fontSize: 11,
+    marginTop: 3,
   },
   rankRow: {
     flexDirection: 'row',
@@ -382,33 +527,42 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderSubtle,
   },
+  lastRankRow: {
+    borderBottomWidth: 0,
+  },
   rankRowActive: {
-    backgroundColor: '#FAF5EE',
+    marginHorizontal: -7,
+    paddingHorizontal: 7,
     borderRadius: 12,
-    paddingHorizontal: 8,
+    backgroundColor: '#FAF5EE',
   },
-  rankNumberContainer: {
-    width: 28,
-    alignItems: 'center',
-    marginRight: 8,
-  },
-  rankNumberText: {
-    fontSize: 14,
+  rankNumber: {
+    width: 30,
+    color: theme.colors.textMuted,
+    fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.textSecondary,
   },
-  studentInfoContainer: {
+  topRankNumber: {
+    color: theme.colors.primary,
+    fontWeight: '800',
+  },
+  studentInfo: {
     flex: 1,
+    minWidth: 0,
   },
   studentName: {
-    fontSize: 13,
-    fontWeight: '600',
     color: theme.colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
   },
-  studentId: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
+  currentStudentName: {
+    color: theme.colors.primary,
+    fontWeight: '800',
+  },
+  studentCaption: {
+    color: theme.colors.textMuted,
+    fontSize: 10,
+    marginTop: 3,
   },
   studentStats: {
     alignItems: 'flex-end',
@@ -417,20 +571,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.streakBg,
     paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    marginBottom: 2,
+    paddingHorizontal: 7,
+    marginBottom: 3,
+    borderRadius: 9,
+    backgroundColor: theme.colors.streakBg,
   },
-  streakPillText: {
-    fontSize: 10,
-    fontWeight: '600',
+  streakText: {
     color: theme.colors.streakText,
+    fontSize: 9,
+    fontWeight: '600',
   },
   xpText: {
-    fontSize: 13,
-    fontWeight: '700',
     color: theme.colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  footnote: {
+    color: theme.colors.textMuted,
+    fontSize: 10,
+    lineHeight: 15,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+    marginTop: 14,
   },
 });

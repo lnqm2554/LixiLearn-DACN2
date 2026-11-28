@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600" role="img" aria-labelledby="title desc">
+  <title id="title">Luồng đăng nhập và đồng bộ tiến độ</title>
+  <desc id="desc">Firebase Auth trả UID, learner sync đọc cloud snapshot, merge vocabulary, persist local state và debounce writes.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9a5c3a"/></marker>
+    <style>.h{font:700 22px Arial,sans-serif;fill:#33251e}.title{font:700 15px Arial,sans-serif;fill:#33251e}.txt{font:13px Arial,sans-serif;fill:#594b43}.box{stroke:#d9c9bc;stroke-width:2;rx:14}.arrow{stroke:#9a5c3a;stroke-width:2.4;fill:none;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1080" height="600" fill="#fbf8f3"/>
+  <text x="540" y="42" text-anchor="middle" class="h">Đăng nhập và đồng bộ snapshot người học</text>
+  <rect x="45" y="90" width="170" height="80" class="box" fill="#f8eadc"/>
+  <text x="130" y="122" text-anchor="middle" class="title">Người học</text><text x="130" y="148" text-anchor="middle" class="txt">Email/password</text>
+  <rect x="270" y="90" width="180" height="80" class="box" fill="#eaf3fa"/>
+  <text x="360" y="122" text-anchor="middle" class="title">Firebase Auth</text><text x="360" y="148" text-anchor="middle" class="txt">Xác thực → UID</text>
+  <rect x="505" y="90" width="200" height="80" class="box" fill="#eaf6ed"/>
+  <text x="605" y="122" text-anchor="middle" class="title">Firestore listener</text><text x="605" y="148" text-anchor="middle" class="txt">users/{uid}</text>
+  <rect x="760" y="90" width="250" height="80" class="box" fill="#f2edf8"/>
+  <text x="885" y="122" text-anchor="middle" class="title">Learner sync + Zustand</text><text x="885" y="148" text-anchor="middle" class="txt">Validate / map / merge card IDs</text>
+  <path d="M215 130 H265 M450 130 H500 M705 130 H755" class="arrow"/>
+  <rect x="560" y="225" width="205" height="76" class="box" fill="#fffdf9"/>
+  <text x="662" y="256" text-anchor="middle" class="title">Snapshot từ server?</text>
+  <text x="662" y="280" text-anchor="middle" class="txt">Bỏ qua cache khi khởi tạo</text>
+  <path d="M605 170 V220" class="arrow"/>
+  <rect x="265" y="355" width="220" height="82" class="box" fill="#fff5e8"/>
+  <text x="375" y="388" text-anchor="middle" class="title">Cloud document tồn tại</text>
+  <text x="375" y="414" text-anchor="middle" class="txt">Validate version 1 + khôi phục</text>
+  <rect x="535" y="355" width="220" height="82" class="box" fill="#fff1e8"/>
+  <text x="645" y="388" text-anchor="middle" class="title">Cloud chưa có document</text>
+  <text x="645" y="414" text-anchor="middle" class="txt">Tạo initial snapshot đúng UID</text>
+  <path d="M662 301 C662 328 375 320 375 350" class="arrow"/>
+  <path d="M662 301 C662 326 645 329 645 350" class="arrow"/>
+  <text x="445" y="330" class="txt">Có</text><text x="670" y="330" class="txt">Không</text>
+  <rect x="790" y="355" width="220" height="82" class="box" fill="#eaf3fa"/>
+  <text x="900" y="388" text-anchor="middle" class="title">AsyncStorage</text>
+  <text x="900" y="414" text-anchor="middle" class="txt">Persist state trên thiết bị</text>
+  <path d="M485 395 H785 M755 395 H785" class="arrow"/>
+  <rect x="305" y="490" width="455" height="70" class="box" fill="#edf5ed"/>
+  <text x="532" y="521" text-anchor="middle" class="title">State thay đổi → debounce khoảng 500 ms → setDoc</text>
+  <text x="532" y="544" text-anchor="middle" class="txt">dirty=false khi ghi thành công · lỗi chuyển trạng thái error</text>
+  <path d="M900 437 C900 486 765 520 765 520" class="arrow"/>
+  <path d="M305 525 C160 525 150 220 270 160" class="arrow"/>
+  <text x="85" y="500" class="txt">Đổi tài khoản: reset local state, không tái sử dụng snapshot UID trước.</text>
+</svg>

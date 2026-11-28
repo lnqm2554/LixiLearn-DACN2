@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">So sánh metric Random Forest</title>
+  <desc id="desc">Biểu đồ cột nhóm so sánh Accuracy, Precision, Recall, F1-score và ROC-AUC giữa baseline và mô hình tối ưu.</desc>
+  <defs><style>.h{font:700 22px Arial,sans-serif;fill:#33251e}.axis{font:13px Arial,sans-serif;fill:#594b43}.legend{font:14px Arial,sans-serif;fill:#33251e}.grid{stroke:#e5ddd4;stroke-width:1}</style></defs>
+  <rect width="960" height="520" fill="#fbf8f3"/>
+  <text x="480" y="40" text-anchor="middle" class="h">Baseline và mô hình tối ưu (tập kiểm tra mô phỏng)</text>
+  <g class="grid">
+    <path d="M90 100 H900 M90 170 H900 M90 240 H900 M90 310 H900 M90 380 H900"/>
+  </g>
+  <g class="axis">
+    <text x="76" y="385" text-anchor="end">0,80</text><text x="76" y="315" text-anchor="end">0,85</text><text x="76" y="245" text-anchor="end">0,90</text><text x="76" y="175" text-anchor="end">0,95</text><text x="76" y="105" text-anchor="end">1,00</text>
+    <text x="180" y="415" text-anchor="middle">Accuracy</text><text x="330" y="415" text-anchor="middle">Precision</text><text x="480" y="415" text-anchor="middle">Recall</text><text x="630" y="415" text-anchor="middle">F1-score</text><text x="780" y="415" text-anchor="middle">ROC-AUC</text>
+  </g>
+  <g>
+    <rect x="145" y="209.2" width="42" height="170.8" fill="#c6a78f"/><rect x="190" y="205" width="42" height="175" fill="#a95f39"/>
+    <rect x="295" y="194.9" width="42" height="185.1" fill="#c6a78f"/><rect x="340" y="194.4" width="42" height="185.6" fill="#a95f39"/>
+    <rect x="445" y="232.6" width="42" height="147.4" fill="#c6a78f"/><rect x="490" y="223.9" width="42" height="156.1" fill="#a95f39"/>
+    <rect x="595" y="214.0" width="42" height="166.0" fill="#c6a78f"/><rect x="640" y="209.2" width="42" height="170.8" fill="#a95f39"/>
+    <rect x="745" y="124.1" width="42" height="255.9" fill="#c6a78f"/><rect x="790" y="122.1" width="42" height="257.9" fill="#a95f39"/>
+  </g>
+  <rect x="330" y="455" width="18" height="18" fill="#c6a78f"/><text x="355" y="469" class="legend">Baseline</text>
+  <rect x="490" y="455" width="18" height="18" fill="#a95f39"/><text x="515" y="469" class="legend">Tối ưu</text>
+  <text x="480" y="500" text-anchor="middle" class="axis">Các metric gần nhau; tập dữ liệu và nhãn được sinh mô phỏng, không đại diện cho người học thật.</text>
+</svg>

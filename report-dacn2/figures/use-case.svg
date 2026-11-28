@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+  <title id="title">Biểu đồ Use Case tổng quát LixiLearn</title>
+  <desc id="desc">Người học tương tác với chức năng đăng nhập, học, ôn tập, luyện nói và xếp hạng; các dịch vụ Firebase và AI hỗ trợ.</desc>
+  <defs>
+    <style>
+      .h{font:700 24px Arial,sans-serif;fill:#33251e}.label{font:16px Arial,sans-serif;fill:#33251e}.small{font:13px Arial,sans-serif;fill:#594b43}.uc{fill:#fffdf9;stroke:#bf8b68;stroke-width:2}.line{stroke:#9a5c3a;stroke-width:2;fill:none}.actor{stroke:#594b43;stroke-width:3;fill:none}
+    </style>
+  </defs>
+  <rect width="1120" height="660" fill="#fbf8f3"/>
+  <text x="560" y="42" text-anchor="middle" class="h">Biểu đồ Use Case tổng quát</text>
+  <rect x="240" y="80" width="650" height="530" rx="20" fill="#fffaf4" stroke="#d9c9bc" stroke-width="2"/>
+  <text x="565" y="112" text-anchor="middle" class="label" font-weight="700">Hệ thống LixiLearn</text>
+  <g class="actor">
+    <circle cx="110" cy="275" r="20"/><path d="M110 295 V360 M75 320 H145 M110 360 L80 405 M110 360 L140 405"/>
+  </g>
+  <text x="110" y="435" text-anchor="middle" class="label">Người học</text>
+  <g class="actor">
+    <circle cx="1010" cy="235" r="20"/><path d="M1010 255 V320 M975 280 H1045 M1010 320 L980 365 M1010 320 L1040 365"/>
+  </g>
+  <text x="1010" y="394" text-anchor="middle" class="label">Firebase</text>
+  <g class="actor">
+    <circle cx="1010" cy="465" r="20"/><path d="M1010 485 V550 M975 510 H1045 M1010 550 L980 590 M1010 550 L1040 590"/>
+  </g>
+  <text x="1010" y="620" text-anchor="middle" class="label">AI service</text>
+  <g class="line">
+    <path d="M145 315 L310 170"/><path d="M145 323 L310 245"/><path d="M145 330 L310 320"/>
+    <path d="M145 338 L310 395"/><path d="M145 345 L310 470"/><path d="M145 350 L310 545"/>
+    <path d="M850 170 L975 270"/><path d="M850 245 L975 285"/><path d="M850 395 L975 295"/>
+    <path d="M850 320 L975 500"/><path d="M850 470 L975 510"/>
+  </g>
+  <g>
+    <ellipse cx="425" cy="170" rx="115" ry="32" class="uc"/><text x="425" y="176" text-anchor="middle" class="label">Đăng ký / đăng nhập</text>
+    <ellipse cx="425" cy="245" rx="115" ry="32" class="uc"/><text x="425" y="251" text-anchor="middle" class="label">Duyệt kho từ vựng</text>
+    <ellipse cx="425" cy="320" rx="115" ry="32" class="uc"/><text x="425" y="326" text-anchor="middle" class="label">Học và ôn theo SM-2</text>
+    <ellipse cx="425" cy="395" rx="115" ry="32" class="uc"/><text x="425" y="401" text-anchor="middle" class="label">Nhận gợi ý cá nhân hóa</text>
+    <ellipse cx="425" cy="470" rx="115" ry="32" class="uc"/><text x="425" y="476" text-anchor="middle" class="label">Luyện nói theo transcript</text>
+    <ellipse cx="425" cy="545" rx="115" ry="32" class="uc"/><text x="425" y="551" text-anchor="middle" class="label">Xem XP / bảng xếp hạng</text>
+    <ellipse cx="735" cy="170" rx="115" ry="32" class="uc"/><text x="735" y="176" text-anchor="middle" class="label">Đồng bộ tiến độ</text>
+    <ellipse cx="735" cy="245" rx="115" ry="32" class="uc"/><text x="735" y="251" text-anchor="middle" class="label">Đọc / ghi hồ sơ người học</text>
+    <ellipse cx="735" cy="320" rx="115" ry="32" class="uc"/><text x="735" y="326" text-anchor="middle" class="label">Đọc / ghi điểm xếp hạng</text>
+    <ellipse cx="735" cy="395" rx="115" ry="32" class="uc"/><text x="735" y="401" text-anchor="middle" class="label">Dự đoán xác suất</text>
+    <ellipse cx="735" cy="470" rx="115" ry="32" class="uc"/><text x="735" y="476" text-anchor="middle" class="label">Chọn lộ trình học</text>
+  </g>
+  <text x="560" y="640" text-anchor="middle" class="small">Speech recognition là dịch vụ nền tảng ngoài ứng dụng; use case luyện nói chỉ mô tả transcript matching.</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="600" viewBox="0 0 980 600" role="img" aria-labelledby="title desc">
+  <title id="title">Sơ đồ điều hướng ứng dụng LixiLearn</title>
+  <desc id="desc">Tab bar dẫn tới Home, Study, Speaking, Leaderboard, Profile; màn hình học có flashcard và thư viện.</desc>
+  <defs><style>.h{font:700 23px Arial,sans-serif;fill:#33251e}.title{font:700 16px Arial,sans-serif;fill:#33251e}.txt{font:13px Arial,sans-serif;fill:#594b43}.box{stroke:#d9c9bc;stroke-width:2;rx:16}.line{stroke:#9a5c3a;stroke-width:2.5;fill:none}</style></defs>
+  <rect width="980" height="600" fill="#fbf8f3"/>
+  <text x="490" y="42" text-anchor="middle" class="h">Điều hướng chức năng LixiLearn</text>
+  <rect x="345" y="80" width="290" height="70" class="box" fill="#f8eadc"/>
+  <text x="490" y="110" text-anchor="middle" class="title">Thanh điều hướng chính</text>
+  <text x="490" y="133" text-anchor="middle" class="txt">Safe-area · nhãn responsive · accessibility labels</text>
+  <path d="M490 150 V198 M100 198 H880" class="line"/>
+  <path d="M100 198 V230 M295 198 V230 M490 198 V230 M685 198 V230 M880 198 V230" class="line"/>
+  <rect x="25" y="230" width="150" height="75" class="box" fill="#fffdf9"/>
+  <text x="100" y="262" text-anchor="middle" class="title">Khởi đầu</text><text x="100" y="286" text-anchor="middle" class="txt">Mục tiêu · XP · streak</text>
+  <rect x="220" y="230" width="150" height="75" class="box" fill="#fff5e8"/>
+  <text x="295" y="262" text-anchor="middle" class="title">Góc học</text><text x="295" y="286" text-anchor="middle" class="txt">Kho từ · bộ lọc · SRS</text>
+  <rect x="415" y="230" width="150" height="75" class="box" fill="#f2edf8"/>
+  <text x="490" y="262" text-anchor="middle" class="title">Luyện nói</text><text x="490" y="286" text-anchor="middle" class="txt">Speech → transcript</text>
+  <rect x="610" y="230" width="150" height="75" class="box" fill="#eaf6ed"/>
+  <text x="685" y="262" text-anchor="middle" class="title">Bảng vàng</text><text x="685" y="286" text-anchor="middle" class="txt">Tuần · toàn khóa</text>
+  <rect x="805" y="230" width="150" height="75" class="box" fill="#eaf3fa"/>
+  <text x="880" y="262" text-anchor="middle" class="title">Góc riêng</text><text x="880" y="286" text-anchor="middle" class="txt">Hồ sơ · đồng bộ · sign out</text>
+  <path d="M295 305 V370 M215 370 H375 M215 370 V405 M375 370 V405" class="line"/>
+  <rect x="135" y="405" width="160" height="80" class="box" fill="#fffdf9"/>
+  <text x="215" y="438" text-anchor="middle" class="title">Luyện flashcard</text><text x="215" y="462" text-anchor="middle" class="txt">Tất cả/new/due/learned</text>
+  <rect x="295" y="405" width="160" height="80" class="box" fill="#fffdf9"/>
+  <text x="375" y="438" text-anchor="middle" class="title">Duyệt từ vựng</text><text x="375" y="462" text-anchor="middle" class="txt">Tìm kiếm · mở thẻ</text>
+  <rect x="135" y="520" width="320" height="48" rx="12" fill="#fff1e8" stroke="#d9c9bc"/>
+  <text x="295" y="550" text-anchor="middle" class="txt">Bộ lọc chủ đề dùng chung cho hai chế độ học</text>
+</svg>

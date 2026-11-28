@@ -43,7 +43,7 @@ Hệ thống kết hợp 3 trụ cột kỹ thuật - nghiệp vụ chính:
          │
          ├── REST API (HTTP) ──> [ AI Service Container (FastAPI + Random Forest) : Port 8000 ]
          │
-         └── (Chưa triển khai) ──> [ Firebase / Node.js Server (Auth, Firestore) ]
+         └── Firebase Auth + Firestore (hồ sơ, tiến độ, bảng xếp hạng)
 ```
 
 ### Chi tiết Tech Stack:
@@ -74,6 +74,10 @@ DACN2_Project/
 ├── docker-compose.yml           # Khai báo dịch vụ Docker (ai-service, mobile-web)
 ├── docker-compose.prod.yml      # Compose production cho AI service
 ├── .github/workflows/ci.yml     # Kiểm thử mobile và AI service trên GitHub Actions
+├── firebase.json                # Firebase Auth và Firestore deploy targets
+├── .firebaserc                  # Firebase project mặc định
+├── firestore.rules              # Owner-only learner docs + authenticated leaderboard reads
+├── firestore.indexes.json       # Index xếp hạng XP tuần
 ├── De_cuong_DACN2.docx          # Bản word đề cương chính thức nộp khoa
 ├── ai-service/                  # Dịch vụ Python AI Microservice
 │   ├── Dockerfile               # Python 3.11-slim container build
@@ -89,7 +93,13 @@ DACN2_Project/
 │       ├── store/useUserStore.ts# Zustand store quản lý user streak, xp và cards
 │       ├── components/          # Reusable UI widgets
 │       ├── screens/             # Màn hình ứng dụng (Home, Learn, Review, Profile,...)
-│       ├── services/            # Axios API client gọi AI service
+│       ├── services/            # AI, Firebase Auth, progress and leaderboard sync
+│       │   ├── firebase.ts      # Firebase JS SDK initialization and Auth persistence
+│       │   ├── learnerCloudSync.ts # Firestore per-user progress synchronization
+│       │   ├── learnerSyncData.ts # Local/cloud snapshot mapping and vocabulary migration
+│       │   ├── leaderboardCloud.ts # Realtime leaderboard query and score publishing
+│       │   └── leaderboardData.ts # Weekly/all-time XP aggregation and ranking
+│       ├── constants/           # Vocabulary bank and topic definitions
 │       ├── navigation/          # React Navigation Stacks & Tabs
 │       ├── utils/tabBarLayout.ts # Layout tab bar theo safe-area/viewport
 │       └── hooks/               # Custom React hooks
@@ -121,22 +131,26 @@ DACN2_Project/
    * So sánh transcript với từ mục tiêu bằng Levenshtein; đây chưa phải phân tích âm vị/phát âm từ tín hiệu âm thanh.
    * Native speech recognition cần development build và quyền micro/nhận dạng; không chạy trên Expo Go.
    * Đưa tab **"Luyện nói"** vào thanh điều hướng chính `RootNavigator.tsx`.
-10. **Đã hoàn thiện giao diện Gamification & Bảng Xếp Hạng minh họa:**
-    * Tạo màn hình `LeaderboardScreen.tsx` với bục vinh danh Top 3 (Vàng 🥇, Bạc 🥈, Đồng 🥉) cho dữ liệu minh họa.
-    * Tự động hiển thị thứ hạng cá nhân (`currentUserRank`), điểm XP tích lũy và chuỗi Streak ngày.
-    * Đưa tab **"Bảng vàng"** vào thanh điều hướng chính `RootNavigator.tsx`.
-    * Người học mẫu trên bảng chưa được lấy từ backend; UI thông báo đây là dữ liệu minh họa.
-11. **Đã phát triển Kho Từ Vựng Micro-learning Đa Chủ Đề & Bộ Lọc Tương Tác:**
-    * Xây dựng kho từ vựng mở rộng [mockCards.ts](file:///C:/Users/lengu/Documents/DACN2_Project/mobile/src/constants/mockCards.ts) với 4 chủ đề cốt lõi: *Công nghệ thông tin (IT), Giao tiếp hàng ngày, Học thuật & Nghiên cứu, Môi trường làm việc*.
-    * Bổ sung thanh chọn chủ đề ngang (Topic Filter Pills) trên `StudyScreen`, tự động cập nhật số lượng thẻ và tương thích với thuật toán SM-2 lẫn AI Random Forest.
+10. **Gamification & bảng xếp hạng Firestore realtime:**
+    * `LeaderboardScreen.tsx` hiển thị podium, thứ hạng và bộ lọc XP tuần/toàn khóa từ collection `leaderboard/{uid}`.
+    * Tài khoản đã đăng nhập chỉ ghi entry của chính mình; entry công khai không chứa email. Điểm được publish khi khôi phục cloud state và khi learner state đổi.
+    * Rules giới hạn đọc bảng cho người đăng nhập; client-generated scores phù hợp đồ án nhưng chưa chống gian lận như điểm do server xác minh.
+11. **Kho từ vựng Micro-learning đa chủ đề:**
+    * Có 93 flashcard cho IT, giao tiếp, học thuật và môi trường làm việc; `expandedVocabulary.ts` chứa bộ từ bổ sung.
+    * Bổ sung kho từ vào tài khoản cũ bằng ID, giữ nguyên tiến độ SM-2 đã có; bộ lọc chủ đề vẫn tương thích với AI Random Forest.
 12. SM-2 đồng bộ repetition/reset đúng khi trả lời sai; state học, XP và lịch sử XP được persist cục bộ.
-13. Gợi ý AI ảnh hưởng thứ tự thẻ tiếp theo; fallback được đánh dấu riêng. URL AI cấu hình qua `EXPO_PUBLIC_AI_SERVICE_URL`.
+13. Gợi ý AI ảnh hưởng thứ tự thẻ tiếp theo; app hiển thị rõ fallback khi API không khả dụng. Compose phát triển dùng CORS wildcard không credentials; Compose production vẫn yêu cầu allowlist origin cụ thể. Dự đoán đã xác minh chạy với Random Forest sau khi tạo lại container. URL AI cấu hình qua `EXPO_PUBLIC_AI_SERVICE_URL`.
 14. Luyện nói dùng native/web speech recognition thật; XP chỉ thưởng khi transcript thật đạt ngưỡng. Phần chấm hiện so khớp văn bản, chưa phân tích âm vị.
 15. Streak tăng tối đa một lần mỗi ngày. Bảng xếp hạng tuần/toàn thời gian khác nhau; dữ liệu người học khác vẫn là mẫu.
 16. Đã thêm kiểm thử cho SM-2, store persistence, AI client/API validation, transcript matching, weekly XP và daily streak.
 17. Tab bar dùng safe-area inset, nhãn rút gọn ở màn hình hẹp, có accessibility labels và kiểm thử layout; xác minh web ở viewport 320px. Thiết bị thật vẫn cần kiểm tra thủ công.
-18. Compose phát triển có healthcheck và CORS qua môi trường; `docker-compose.prod.yml` chạy AI API không bật reload, read-only, bỏ capabilities và yêu cầu allowlist CORS.
+18. Compose phát triển có healthcheck và CORS wildcard không credentials để hỗ trợ các cổng Expo localhost; dùng `docker compose up -d --force-recreate ai-service` để áp dụng cấu hình CORS mới cho container cũ. `docker-compose.prod.yml` chạy AI API không bật reload, read-only, bỏ capabilities và yêu cầu allowlist CORS.
 19. GitHub Actions kiểm tra mobile và AI service; phiên bản Expo được đồng bộ với SDK. `minimatch` của Expo Fingerprint được override sang bản đã vá bảo mật.
+20. Firebase project `lixilearn-dacn2-vku`; Email/Password bật; Firestore Standard ở `asia-southeast1`. Android/iOS dùng ID `vn.edu.vku.lixilearn`.
+21. Mobile có Firebase Auth Email/Password, khôi phục phiên qua AsyncStorage và Firestore đồng bộ hồ sơ/tiến độ tại `users/{uid}`.
+22. Leaderboard Firestore dùng `leaderboard/{uid}`; auth bắt buộc để đọc, owner mới ghi entry cùng UID. Chỉ tên hiển thị và thống kê XP/streak được chia sẻ; email không được đưa vào collection này.
+23. Tiến độ local cũ được migrate một lần; thẻ từ mới được merge mà không reset lịch SRS; dữ liệu tài khoản khác không được dùng làm nguồn khởi tạo.
+24. Auth phân loại lỗi Firebase theo `code`, không phụ thuộc `instanceof`; chặn submit lặp, hiển thị hướng dẫn cho lỗi thường gặp, và không báo đăng ký thất bại nếu chỉ cập nhật display name không thành công sau khi Auth account đã được tạo.
 
 ---
 
@@ -178,12 +192,11 @@ npx expo start
 
 Khi nhận tiếp công việc từ người dùng, Agent hãy ưu tiên thực hiện theo lộ trình:
 
-1. **Firebase / Backend:** triển khai Authentication và đồng bộ Firestore; cần Firebase project, cấu hình môi trường và Firestore security rules.
-2. **Leaderboard thật:** thay dữ liệu sinh viên mẫu bằng dữ liệu backend, xác định cách tính XP theo tuần/toàn khóa và quyền riêng tư.
-3. **AI thực nghiệm:** thay hoặc bổ sung dataset mô phỏng bằng dữ liệu benchmark/ẩn danh có nguồn gốc; đánh giá mô hình trên tập độc lập trước khi dùng metric như kết quả thực tế.
-4. **Đánh giá phát âm:** transcript matching hiện không đánh giá âm vị; cần mô hình/dịch vụ pronunciation assessment nếu đề tài yêu cầu phân tích phát âm ở mức âm thanh.
-5. **Native release:** tạo development/release build và xác minh quyền mic, speech service, lưu trữ trên thiết bị thật Android/iOS. Không thể xác minh luồng native chỉ bằng web export.
-6. **Hoàn thiện vận hành:** cấu hình hạ tầng production thật, HTTPS/reverse proxy, logging/monitoring và quy trình phát hành.
+1. **Firebase / Android thật:** kiểm thử thủ công signup/login, khôi phục tiến độ, cách ly hai tài khoản và cập nhật leaderboard; quy trình xóa tài khoản chưa triển khai.
+2. **AI thực nghiệm:** thay hoặc bổ sung dataset mô phỏng bằng dữ liệu benchmark/ẩn danh có nguồn gốc; đánh giá mô hình trên tập độc lập trước khi dùng metric như kết quả thực tế.
+3. **Đánh giá phát âm:** transcript matching hiện không đánh giá âm vị; cần mô hình/dịch vụ pronunciation assessment nếu đề tài yêu cầu phân tích phát âm ở mức âm thanh.
+4. **Native release:** tạo development/release build và xác minh quyền mic, speech service, lưu trữ trên thiết bị thật Android/iOS. Không thể xác minh luồng native chỉ bằng web export.
+5. **Hoàn thiện vận hành:** cấu hình hạ tầng production thật, HTTPS/reverse proxy, logging/monitoring, chống sửa điểm phía client và quy trình phát hành.
 
 ---
 

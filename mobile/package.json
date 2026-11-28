@@ -12,6 +12,7 @@
     "expo-speech": "~58.0.4",
     "expo-speech-recognition": "^58.0.1",
     "expo-status-bar": "~58.0.5",
+    "firebase": "^13.4.0",
     "lucide-react-native": "^1.66.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -29,12 +30,15 @@
   "overrides": {
     "@expo/fingerprint": {
       "minimatch": "^11.0.1"
+    },
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "^1.14.7"
     }
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "node --test"
   },

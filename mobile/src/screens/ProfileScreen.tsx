@@ -1,17 +1,53 @@
-import React from 'react';
-import { StyleSheet, Text, View, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, ScrollView } from 'react-native';
+import { signOut } from 'firebase/auth';
 import { useUserStore } from '../store/useUserStore';
-import { Award, Flame, Sparkles, CheckCircle2, ShieldCheck, Heart } from 'lucide-react-native';
+import { Award, Flame, Sparkles, CheckCircle2, ShieldCheck, Heart, LogOut } from 'lucide-react-native';
 import { theme } from '../constants/theme';
+import { firebaseAuth } from '../services/firebase';
+import { flushLearnerCloudSync } from '../services/learnerCloudSync';
 
 export default function ProfileScreen() {
-  const { user } = useUserStore();
+  const {
+    user,
+    cloudSyncStatus,
+    cloudSyncError,
+    resetForSignedOutUser,
+  } = useUserStore();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const achievements = [
     { id: '1', title: 'Khởi đầu Dịu dàng', desc: 'Duy trì thói quen học 3 ngày liên tiếp', unlocked: user.streak >= 3 },
     { id: '2', title: 'Tâm trí Sâu lắng', desc: 'Tích lũy đạt 200 điểm trải nghiệm kiến thức', unlocked: user.xp >= 200 },
     { id: '3', title: 'Ý chí Bền bỉ', desc: 'Duy trì chuỗi học 7 ngày liên tiếp', unlocked: user.streak >= 7 },
   ];
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    setSignOutError(null);
+    try {
+      await flushLearnerCloudSync(user.id);
+      await signOut(firebaseAuth);
+      resetForSignedOutUser();
+    } catch (error) {
+      console.error('[Firebase Auth] Unable to sign out safely:', error);
+      setSignOutError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể lưu tiến độ trước khi đăng xuất. Hãy thử lại.'
+      );
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  const syncStatusLabel = {
+    offline: 'Chưa kết nối',
+    loading: 'Đang đồng bộ',
+    ready: 'Đã đồng bộ',
+    error: 'Đồng bộ gặp lỗi',
+  }[cloudSyncStatus];
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -71,6 +107,28 @@ export default function ProfileScreen() {
             </View>
           </View>
         ))}
+      </View>
+
+      <View style={styles.accountCard}>
+        <Text style={styles.accountTitle}>Tài khoản & đồng bộ</Text>
+        <Text style={styles.syncStatus}>Trạng thái: {syncStatusLabel}</Text>
+        {cloudSyncError && <Text style={styles.accountError}>{cloudSyncError}</Text>}
+        {signOutError && <Text accessibilityRole="alert" style={styles.accountError}>{signOutError}</Text>}
+        <TouchableOpacity
+          accessibilityRole="button"
+          disabled={isSigningOut}
+          onPress={() => void handleSignOut()}
+          style={[styles.signOutButton, isSigningOut && styles.disabledButton]}
+        >
+          {isSigningOut ? (
+            <ActivityIndicator color={theme.colors.primary} />
+          ) : (
+            <>
+              <LogOut size={17} color={theme.colors.primary} />
+              <Text style={styles.signOutText}>Đăng xuất</Text>
+            </>
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Student/University Info */}
@@ -169,6 +227,49 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     marginBottom: 24,
+  },
+  accountCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginBottom: 24,
+  },
+  accountTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  syncStatus: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    marginTop: 8,
+  },
+  accountError: {
+    color: theme.colors.againText,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 8,
+  },
+  signOutButton: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  signOutText: {
+    color: theme.colors.primary,
+    fontSize: 14,
+    fontWeight: '700',
   },
   sectionHeader: {
     flexDirection: 'row',

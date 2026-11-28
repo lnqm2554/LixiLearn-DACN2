@@ -85,4 +85,5 @@ test('review updates and learner progress survive store recreation', async () =>
   assert.equal(restored.cards[0].repetition, 0);
   assert.equal(restored.cards[0].easeFactor, 2.18);
   assert.equal(restored.xpHistory.length, 1);
+  assert.equal(restored.legacyProgressPending, true);
 });

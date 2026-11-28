@@ -23,7 +23,13 @@ AI service mặc định chạy tại `http://localhost:8000`; trạng thái con
 
 ### Cấu hình triển khai AI service
 
-Compose mặc định dành cho phát triển: bật `--reload`, mount source code và cho phép CORS wildcard (không cho phép credentials). Khi triển khai AI service độc lập, chỉ định chính xác origin của web app; không dùng wildcard:
+Compose mặc định dành cho phát triển: bật `--reload`, mount source code và cho phép CORS wildcard (không cho phép credentials), để hoạt động với các cổng Expo localhost thay đổi. Nếu container đã chạy từ cấu hình CORS cũ, tạo lại để áp dụng cấu hình hiện tại:
+
+```powershell
+docker compose up -d --force-recreate ai-service
+```
+
+Khi triển khai AI service độc lập, chỉ định chính xác origin của web app; không dùng wildcard:
 
 ```powershell
 $env:AI_ALLOWED_ORIGINS = "https://app.example.com"
@@ -35,8 +41,17 @@ Compose triển khai không mount source và không bật `--reload`; container 
 
 ## Khởi chạy ứng dụng mobile
 
+Tạo cấu hình Firebase local trước khi chạy lần đầu:
+
 ```powershell
 cd mobile
+Copy-Item .env.example .env.local
+# Điền API_KEY và APP_ID của Firebase Web app trong .env.local
+```
+
+Sau đó khởi chạy ứng dụng:
+
+```powershell
 npm install
 npx expo start
 ```
@@ -77,19 +92,29 @@ python -m unittest discover -s tests -v
 
 ## Các bước cần phối hợp thủ công
 
-### Firebase (chưa tích hợp vào ứng dụng)
+### Firebase
 
-Khi sẵn sàng làm Auth/Firestore, bạn cần tạo Firebase project, chọn region của Firestore, bật phương thức đăng nhập muốn dùng và đăng ký ứng dụng. Trước khi kết nối, cần chốt schema người dùng/tiến độ, quy tắc bảo mật và cách phân quyền leaderboard. Firebase client config không phải service-account secret; **không gửi service-account JSON hay private key**. Hiện source chưa dùng Firebase nên chưa cần thêm credentials vào repo.
+- Project `lixilearn-dacn2-vku`; Email/Password đã bật. Android/iOS đã đăng ký với ID `vn.edu.vku.lixilearn`.
+- Firestore Standard mặc định ở `asia-southeast1` (Singapore). Mỗi người dùng lưu một tài liệu `users/{uid}` gồm hồ sơ và tiến độ; bản cài cũ được chuyển lên cloud khi tài khoản đăng nhập lần đầu nếu tài liệu cloud chưa tồn tại.
+- Bảng xếp hạng dùng collection `leaderboard/{uid}`: người dùng đã đăng nhập đọc được điểm công khai; mỗi tài khoản chỉ ghi hồ sơ xếp hạng của chính mình. Tài liệu bảng hạng chỉ chứa tên hiển thị, XP tuần, XP tích lũy, streak và tuần tính điểm — không chứa email.
+- Ứng dụng tự cập nhật điểm của tài khoản lên Firestore khi đăng nhập và khi tiến độ thay đổi; bảng tuần/toàn khóa lắng nghe cập nhật realtime. Không có dữ liệu người học giả lập: bảng sẽ có ít người cho đến khi các thành viên tạo tài khoản và học. Điểm hiện do client gửi nên phù hợp đồ án/demo, chưa chống sửa điểm có chủ ý như một backend production.
+- Rules ở `firestore.rules`, composite index ở `firestore.indexes.json`. Cấu hình deploy nằm trong `.firebaserc` và `firebase.json`; sau khi chỉnh rules/index, đăng nhập Firebase CLI rồi chạy `firebase deploy --only firestore:rules,firestore:indexes --project lixilearn-dacn2-vku`.
+- Firebase đã nối vào app; cấu hình SDK cục bộ nằm trong `mobile/.env.local` (đã bị Git bỏ qua). Khi clone repo mới, sao chép `.env.example` thành `.env.local` rồi điền `API_KEY` và `APP_ID` từ cấu hình Web app trong Firebase Console.
 
-### Kiểm thử Android thật
+Firebase client config được đóng gói công khai trong ứng dụng; **không đưa service-account JSON/private key hoặc mật khẩu vào repo**. Không dùng biến `EXPO_PUBLIC_` cho secret.
+
+### Kiểm thử Firebase và Android thật
 
 1. Cài Android Studio/Android SDK và driver thiết bị; bật USB debugging hoặc dùng emulator.
-2. Khởi chạy AI service; với điện thoại thật, đặt `EXPO_PUBLIC_AI_SERVICE_URL` trong `mobile/.env.local` thành IP LAN của máy phát triển (không dùng `localhost`), ví dụ `http://192.168.1.20:8000`. Cho phép kết nối cổng này trên mạng riêng nếu firewall chặn.
-3. Từ `mobile/`, tạo/chạy development build bằng `npx expo run:android --device`; cấp quyền microphone và thử các màn hình, lưu tiến độ và nhận dạng giọng nói.
+2. Từ `mobile/`, tạo/chạy development build bằng `npx expo run:android --device`.
+3. Tạo tài khoản Email/Password; đăng xuất/đăng nhập lại và kiểm tra tên, XP, streak, thẻ SM-2 được giữ nguyên.
+4. Thử tài khoản thứ hai: tài khoản mới không được nhận tiến độ của tài khoản đầu. Kiểm tra hai tài liệu `users/{uid}` và điểm tương ứng trong `leaderboard/{uid}` trên Firebase Console → Firestore.
+5. Học/ôn vài thẻ bằng mỗi tài khoản; mở tab **Bảng vàng** ở hai phiên để xác nhận XP tuần/toàn khóa cập nhật realtime và thứ hạng thay đổi.
+6. Cho phép microphone và thử nhận dạng giọng nói. Để gọi AI service trên điện thoại thật, đặt `EXPO_PUBLIC_AI_SERVICE_URL` trong `mobile/.env.local` thành IP LAN của máy phát triển (không dùng `localhost`).
 
 Expo Go không chứa native speech-recognition module. iOS native build cần macOS và Xcode; môi trường Windows hiện tại chỉ tự kiểm tra được web/Android. Nhận dạng còn phụ thuộc dịch vụ ngôn ngữ có trên thiết bị; điểm hiện tại chỉ so khớp transcript, chưa chấm âm vị.
 
-Tiến độ học được lưu cục bộ bằng AsyncStorage. Dữ liệu học viên khác trên bảng xếp hạng chỉ là minh họa, chưa đồng bộ server. Firebase Auth/Firestore và leaderboard production chưa được cấu hình. Random Forest hiện huấn luyện trên dữ liệu mô phỏng; các metric không đại diện cho hiệu năng trên người học thật.
+Kho học có 93 flashcard thuộc bốn chủ đề; khi cập nhật ứng dụng, thẻ mới được bổ sung vào tài khoản cũ mà không reset lịch SM-2 đã học. Tiến độ được cache bằng AsyncStorage và đồng bộ với Firestore. App đợi xác nhận dữ liệu cloud trước khi mở màn hình học để tránh ghi đè nhầm bằng cache cũ; cần mạng khi khởi tạo phiên. Bảng xếp hạng lấy điểm thật từ tài khoản LixiLearn đã tham gia, không tự sinh học viên mẫu. Random Forest vẫn huấn luyện trên dữ liệu mô phỏng; các metric không đại diện cho hiệu năng trên người học thật.
 
 ## Cấu trúc hiện tại
 
@@ -97,8 +122,9 @@ Tiến độ học được lưu cục bộ bằng AsyncStorage. Dữ liệu h�
 ai-service/       FastAPI prediction service, training scripts, generated data/model
 mobile/src/
   navigation/     React Navigation tabs
-  screens/        Home, study, speaking, leaderboard, profile
-  services/       AI REST client
+  screens/        Home, study, speaking, live leaderboard, profile
+  constants/      Topic definitions and 90+ curated flashcards
+  services/       AI REST client, Firebase Auth/Firestore sync and leaderboard
   store/          Persisted Zustand learner state
   utils/          SM-2, speech-text evaluation, study recommendations, streaks
 server/src/       Dành cho backend tương lai; hiện chưa có triển khai

@@ -1,4 +1,5 @@
 import { Flashcard } from '../types';
+import { EXPANDED_FLASHCARDS } from './expandedVocabulary';
 
 export const TOPICS = [
   { id: 'all', name: 'Tất cả chủ đề', emoji: '🌟' },
@@ -198,5 +199,6 @@ export const INITIAL_FLASHCARDS: Flashcard[] = [
     easeFactor: 2.3,
     dueDate: new Date().toISOString(),
   },
+  ...EXPANDED_FLASHCARDS,
 ];
 

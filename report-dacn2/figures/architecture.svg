@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="600" viewBox="0 0 1120 600" role="img" aria-labelledby="title desc">
+  <title id="title">Kiến trúc tổng thể LixiLearn</title>
+  <desc id="desc">Ứng dụng Expo trao đổi với Firebase và dịch vụ AI FastAPI; trạng thái cục bộ lưu qua Zustand và AsyncStorage.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9a5c3a"/></marker>
+    <style>
+      .head{font:700 24px Arial,sans-serif;fill:#33251e}.title{font:700 18px Arial,sans-serif;fill:#33251e}.body{font:15px Arial,sans-serif;fill:#594b43}.small{font:13px Arial,sans-serif;fill:#6c5a50}.box{stroke:#d9c9bc;stroke-width:2;rx:20}.arrow{stroke:#9a5c3a;stroke-width:3;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="600" fill="#fbf8f3"/>
+  <text x="560" y="46" text-anchor="middle" class="head">Kiến trúc tổng thể hệ thống LixiLearn</text>
+  <rect x="50" y="95" width="420" height="430" class="box" fill="#fffdf9"/>
+  <text x="260" y="130" text-anchor="middle" class="title">Ứng dụng di động / web</text>
+  <rect x="85" y="160" width="350" height="92" class="box" fill="#f8eadc"/>
+  <text x="260" y="192" text-anchor="middle" class="title">React Native + Expo</text>
+  <text x="260" y="218" text-anchor="middle" class="body">Trang chủ · Góc học · Luyện nói · Bảng vàng · Hồ sơ</text>
+  <rect x="85" y="282" width="164" height="98" class="box" fill="#f2edf8"/>
+  <text x="167" y="316" text-anchor="middle" class="title">Zustand</text>
+  <text x="167" y="342" text-anchor="middle" class="body">Trạng thái học</text>
+  <text x="167" y="363" text-anchor="middle" class="small">SM-2 · XP · streak</text>
+  <rect x="270" y="282" width="165" height="98" class="box" fill="#edf5ed"/>
+  <text x="352" y="316" text-anchor="middle" class="title">AsyncStorage</text>
+  <text x="352" y="342" text-anchor="middle" class="body">Lưu cục bộ</text>
+  <text x="352" y="363" text-anchor="middle" class="small">Khôi phục phiên học</text>
+  <path d="M249 330 H268" class="arrow"/>
+  <rect x="85" y="410" width="350" height="80" class="box" fill="#fff5e8"/>
+  <text x="260" y="442" text-anchor="middle" class="title">Client services</text>
+  <text x="260" y="468" text-anchor="middle" class="body">Firebase sync · AI REST client · transcript match</text>
+  <path d="M260 252 V278" class="arrow"/>
+  <path d="M435 450 C500 450 500 215 535 215" class="arrow"/>
+  <path d="M435 470 C500 470 500 405 535 405" class="arrow"/>
+  <text x="495" y="282" class="small">HTTPS/REST</text>
+  <text x="495" y="438" class="small">Firebase SDK</text>
+  <rect x="550" y="110" width="240" height="205" class="box" fill="#eaf3fa"/>
+  <text x="670" y="145" text-anchor="middle" class="title">AI service</text>
+  <text x="670" y="174" text-anchor="middle" class="body">FastAPI · /predict</text>
+  <rect x="585" y="198" width="170" height="80" class="box" fill="#fffdf9"/>
+  <text x="670" y="230" text-anchor="middle" class="title">Random Forest</text>
+  <text x="670" y="254" text-anchor="middle" class="body">model.pkl</text>
+  <rect x="550" y="355" width="240" height="150" class="box" fill="#eaf6ed"/>
+  <text x="670" y="390" text-anchor="middle" class="title">Firebase</text>
+  <rect x="580" y="412" width="180" height="36" rx="10" fill="#fffdf9" stroke="#d9c9bc"/>
+  <text x="670" y="436" text-anchor="middle" class="body">Authentication</text>
+  <rect x="580" y="458" width="180" height="32" rx="10" fill="#fffdf9" stroke="#d9c9bc"/>
+  <text x="670" y="480" text-anchor="middle" class="body">Cloud Firestore</text>
+  <rect x="850" y="205" width="230" height="130" class="box" fill="#fff1e8"/>
+  <text x="965" y="240" text-anchor="middle" class="title">Gợi ý học tập</text>
+  <text x="965" y="270" text-anchor="middle" class="body">Xác suất thành công</text>
+  <text x="965" y="295" text-anchor="middle" class="body">Ôn ngay · Theo lịch · Thử thách</text>
+  <path d="M790 213 H846" class="arrow"/>
+  <path d="M850 300 C820 330 800 320 780 275" class="arrow"/>
+  <text x="906" y="360" text-anchor="middle" class="small">Phản hồi dự đoán về app</text>
+  <rect x="850" y="390" width="230" height="115" class="box" fill="#f2edf8"/>
+  <text x="965" y="427" text-anchor="middle" class="title">Dữ liệu đồng bộ</text>
+  <text x="965" y="456" text-anchor="middle" class="body">users/{uid}</text>
+  <text x="965" y="481" text-anchor="middle" class="body">leaderboard/{uid}</text>
+  <path d="M790 430 H846" class="arrow"/>
+  <text x="560" y="565" text-anchor="middle" class="small">Speech recognition do nền tảng cung cấp; kết quả hiện tại được so khớp ở dạng văn bản.</text>
+</svg>
