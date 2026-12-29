@@ -66,7 +66,7 @@ Biến `EXPO_PUBLIC_` sẽ được đóng gói công khai vào ứng dụng —
 
 ### Nhận dạng giọng nói native
 
-App dùng `expo-speech-recognition` để nhận dạng lời nói thật. Đây là native module, **không có trong Expo Go**. Sau khi cài dependencies, tạo development build:
+App dùng `expo-speech-recognition` để nhận dạng lời nói thật. Tab Luyện nói hỗ trợ luyện một từ trong kho flashcard hoặc luyện 3 câu mẫu; transcript nhiều từ được so khớp theo phép sửa từ (thêm, xóa, thay thế), bỏ qua khác biệt viết hoa và dấu câu. Đây vẫn là chấm độ khớp văn bản, chưa phân tích âm vị. Đây là native module, **không có trong Expo Go**. Sau khi cài dependencies, tạo development build:
 
 ```powershell
 npx expo run:android
@@ -74,7 +74,7 @@ npx expo run:android
 npx expo run:ios
 ```
 
-Nhận dạng phụ thuộc quyền thiết bị và dịch vụ speech recognition có sẵn trên nền tảng. Điểm hiện tại so khớp văn bản nhận dạng với từ mục tiêu, chưa phân tích âm vị từ tín hiệu âm thanh.
+Nhận dạng phụ thuộc quyền thiết bị và dịch vụ speech recognition có sẵn trên nền tảng. Điểm hiện tại so khớp transcript với từ hoặc cả câu mục tiêu, chưa phân tích âm vị từ tín hiệu âm thanh.
 
 ## Kiểm tra tự động
 
@@ -122,8 +122,8 @@ Kho học có 93 flashcard thuộc bốn chủ đề; khi cập nhật ứng d�
 ai-service/       FastAPI prediction service, training scripts, generated data/model
 mobile/src/
   navigation/     React Navigation tabs
-  screens/        Home, study, speaking, live leaderboard, profile
-  constants/      Topic definitions and 90+ curated flashcards
+  screens/        Home, study, grammar reference, speaking, live leaderboard, profile
+  constants/      Topic definitions, 90+ curated flashcards, 13 English tenses
   services/       AI REST client, Firebase Auth/Firestore sync and leaderboard
   store/          Persisted Zustand learner state
   utils/          SM-2, speech-text evaluation, study recommendations, streaks

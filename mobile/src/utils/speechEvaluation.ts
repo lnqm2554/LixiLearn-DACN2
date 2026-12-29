@@ -30,6 +30,39 @@ export function calculateLevenshteinDistance(a: string, b: string): number {
   return matrix[s1.length][s2.length];
 }
 
+function normalizeTranscript(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[.,!?;:"()[\]{}]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function calculateWordDistance(a: string[], b: string[]): number {
+  const matrix: number[][] = Array.from(
+    { length: a.length + 1 },
+    () => new Array(b.length + 1).fill(0)
+  );
+
+  for (let i = 0; i <= a.length; i += 1) matrix[i][0] = i;
+  for (let j = 0; j <= b.length; j += 1) matrix[0][j] = j;
+
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      matrix[i][j] =
+        a[i - 1] === b[j - 1]
+          ? matrix[i - 1][j - 1]
+          : Math.min(
+              matrix[i - 1][j - 1] + 1,
+              matrix[i][j - 1] + 1,
+              matrix[i - 1][j] + 1
+            );
+    }
+  }
+
+  return matrix[a.length][b.length];
+}
+
 export interface TranscriptMatchResult {
   similarityScore: number; // 0 -> 100
   accuracyGrade: 'excellent' | 'good' | 'needs_practice';
@@ -37,14 +70,14 @@ export interface TranscriptMatchResult {
 }
 
 /**
- * Đánh giá độ chính xác phát âm của người học so với từ vựng gốc
+ * Đánh giá độ giống của transcript với từ hoặc câu mục tiêu; không chấm âm vị.
  */
 export function evaluateTranscriptMatch(
   spokenText: string,
-  targetWord: string
+  targetText: string
 ): TranscriptMatchResult {
-  const cleanSpoken = spokenText.trim().toLowerCase();
-  const cleanTarget = targetWord.trim().toLowerCase();
+  const cleanSpoken = normalizeTranscript(spokenText);
+  const cleanTarget = normalizeTranscript(targetText);
 
   if (!cleanSpoken) {
     return {
@@ -54,28 +87,34 @@ export function evaluateTranscriptMatch(
     };
   }
 
-  // Khớp chính xác hoàn toàn
   if (cleanSpoken === cleanTarget) {
     return {
       similarityScore: 100,
       accuracyGrade: 'excellent',
-      feedbackText: 'Từ được nhận dạng trùng khớp hoàn toàn với từ mục tiêu.',
+      feedbackText: 'Transcript khớp hoàn toàn với nội dung mục tiêu.',
     };
   }
 
-  const distance = calculateLevenshteinDistance(cleanSpoken, cleanTarget);
-  const maxLength = Math.max(cleanSpoken.length, cleanTarget.length);
+  const spokenWords = cleanSpoken.split(' ');
+  const targetWords = cleanTarget.split(' ');
+  const isSentence = targetWords.length > 1;
+  const distance = isSentence
+    ? calculateWordDistance(spokenWords, targetWords)
+    : calculateLevenshteinDistance(cleanSpoken, cleanTarget);
+  const maxLength = isSentence
+    ? Math.max(spokenWords.length, targetWords.length)
+    : Math.max(cleanSpoken.length, cleanTarget.length);
   const similarity = Math.max(0, Math.round(((maxLength - distance) / maxLength) * 100));
 
   let grade: 'excellent' | 'good' | 'needs_practice' = 'needs_practice';
-  let feedback = 'Văn bản nhận dạng còn khác từ mục tiêu, hãy thử nói lại rõ hơn nhé.';
+  let feedback = 'Transcript còn khác nội dung mục tiêu, hãy thử nói lại rõ hơn nhé.';
 
   if (similarity >= 85) {
     grade = 'excellent';
-    feedback = 'Văn bản nhận dạng gần trùng khớp với từ mục tiêu.';
+    feedback = 'Transcript gần trùng khớp với nội dung mục tiêu.';
   } else if (similarity >= 65) {
     grade = 'good';
-    feedback = 'Văn bản nhận dạng khá gần với từ mục tiêu.';
+    feedback = 'Transcript khá gần với nội dung mục tiêu.';
   }
 
   return {
@@ -83,4 +122,24 @@ export function evaluateTranscriptMatch(
     accuracyGrade: grade,
     feedbackText: feedback,
   };
+}
+
+export function getSpeechRecognitionErrorMessage(errorCode: string): string {
+  switch (errorCode) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'Cần cấp quyền micro và cho phép dịch vụ nhận dạng giọng nói.';
+    case 'network':
+      return 'Không thể kết nối dịch vụ nhận dạng giọng nói. Kiểm tra Internet hoặc thử trình duyệt Chrome/Edge; trên điện thoại nên dùng development build Android/iOS.';
+    case 'no-speech':
+      return 'Không nghe thấy giọng nói. Hãy nói rõ hơn, gần micro và thử lại.';
+    case 'audio-capture':
+      return 'Không tìm thấy micro hoặc micro đang được ứng dụng khác sử dụng.';
+    case 'aborted':
+      return 'Phiên nhận dạng đã bị hủy. Hãy thử lại.';
+    case 'language-not-supported':
+      return 'Ngôn ngữ en-US không khả dụng trên dịch vụ nhận dạng hiện tại.';
+    default:
+      return `Nhận dạng giọng nói gặp lỗi (${errorCode}). Hãy thử lại.`;
+  }
 }

@@ -7,7 +7,8 @@ import StudyScreen from '../screens/StudyScreen';
 import SpeakingScreen from '../screens/SpeakingScreen';
 import LeaderboardScreen from '../screens/LeaderboardScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import { Sparkles, BookHeart, Mic, Trophy, Heart } from 'lucide-react-native';
+import GrammarScreen from '../screens/GrammarScreen';
+import { Sparkles, BookHeart, Mic, Trophy, Heart, BookOpen } from 'lucide-react-native';
 import { theme } from '../constants/theme';
 import { getTabBarLayout } from '../utils/tabBarLayout';
 
@@ -69,6 +70,16 @@ export default function RootNavigator() {
           headerTitle: 'Thong thả ghi nhớ (SRS)',
           tabBarAccessibilityLabel: 'Góc học từ vựng',
           tabBarIcon: ({ color, size }) => <BookHeart color={color} size={size - 2} />,
+        }}
+      />
+      <Tab.Screen
+        name="GrammarTab"
+        component={GrammarScreen}
+        options={{
+          title: 'Tra cứu',
+          headerTitle: 'Tra cứu ngữ pháp tiếng Anh',
+          tabBarAccessibilityLabel: 'Tra cứu ngữ pháp',
+          tabBarIcon: ({ color, size }) => <BookOpen color={color} size={size - 2} />,
         }}
       />
       <Tab.Screen

@@ -128,7 +128,8 @@ DACN2_Project/
    * Hiển thị thẻ phân tích AI trực quan với tỷ lệ độ chắc chắn (%) và tự động đề xuất lộ trình (`challenge_mode`, `review_now`, hoặc `normal_schedule`).
 9. **Đã tích hợp Module luyện nói và nhận dạng transcript:**
    * `expo-speech` phát âm mẫu và `expo-speech-recognition` nhận dạng lời nói trên web/native.
-   * So sánh transcript với từ mục tiêu bằng Levenshtein; đây chưa phải phân tích âm vị/phát âm từ tín hiệu âm thanh.
+   * Tab hỗ trợ luyện từ trong kho flashcard và 3 câu mẫu trong `speakingSentences.ts`; transcript câu được so khớp theo chỉnh sửa từ, còn từ đơn dùng Levenshtein ký tự.
+   * So sánh transcript là độ khớp văn bản, chưa phải phân tích âm vị/phát âm từ tín hiệu âm thanh.
    * Native speech recognition cần development build và quyền micro/nhận dạng; không chạy trên Expo Go.
    * Đưa tab **"Luyện nói"** vào thanh điều hướng chính `RootNavigator.tsx`.
 10. **Gamification & bảng xếp hạng Firestore realtime:**
@@ -140,7 +141,7 @@ DACN2_Project/
     * Bổ sung kho từ vào tài khoản cũ bằng ID, giữ nguyên tiến độ SM-2 đã có; bộ lọc chủ đề vẫn tương thích với AI Random Forest.
 12. SM-2 đồng bộ repetition/reset đúng khi trả lời sai; state học, XP và lịch sử XP được persist cục bộ.
 13. Gợi ý AI ảnh hưởng thứ tự thẻ tiếp theo; app hiển thị rõ fallback khi API không khả dụng. Compose phát triển dùng CORS wildcard không credentials; Compose production vẫn yêu cầu allowlist origin cụ thể. Dự đoán đã xác minh chạy với Random Forest sau khi tạo lại container. URL AI cấu hình qua `EXPO_PUBLIC_AI_SERVICE_URL`.
-14. Luyện nói dùng native/web speech recognition thật; XP chỉ thưởng khi transcript thật đạt ngưỡng. Phần chấm hiện so khớp văn bản, chưa phân tích âm vị.
+14. Luyện nói dùng native/web speech recognition thật; hỗ trợ mục tiêu từ đơn hoặc 3 câu mẫu, XP chỉ thưởng khi transcript thật đạt ngưỡng. Phần chấm hiện so khớp văn bản, chưa phân tích âm vị.
 15. Streak tăng tối đa một lần mỗi ngày. Bảng xếp hạng tuần/toàn thời gian khác nhau; dữ liệu người học khác vẫn là mẫu.
 16. Đã thêm kiểm thử cho SM-2, store persistence, AI client/API validation, transcript matching, weekly XP và daily streak.
 17. Tab bar dùng safe-area inset, nhãn rút gọn ở màn hình hẹp, có accessibility labels và kiểm thử layout; xác minh web ở viewport 320px. Thiết bị thật vẫn cần kiểm tra thủ công.
@@ -151,6 +152,7 @@ DACN2_Project/
 22. Leaderboard Firestore dùng `leaderboard/{uid}`; auth bắt buộc để đọc, owner mới ghi entry cùng UID. Chỉ tên hiển thị và thống kê XP/streak được chia sẻ; email không được đưa vào collection này.
 23. Tiến độ local cũ được migrate một lần; thẻ từ mới được merge mà không reset lịch SRS; dữ liệu tài khoản khác không được dùng làm nguồn khởi tạo.
 24. Auth phân loại lỗi Firebase theo `code`, không phụ thuộc `instanceof`; chặn submit lặp, hiển thị hướng dẫn cho lỗi thường gặp, và không báo đăng ký thất bại nếu chỉ cập nhật display name không thành công sau khi Auth account đã được tạo.
+25. Đã bổ sung tab **Tra cứu** trong thanh điều hướng, gồm 13 thì tiếng Anh, trang công thức/cách dùng/dấu hiệu/ví dụ và 65 câu trắc nghiệm (5 câu cho mỗi thì). Kết quả bài làm được tính khi nộp trong phiên màn hình hiện tại và không lưu vào AsyncStorage hoặc Firestore.
 
 ---
 
