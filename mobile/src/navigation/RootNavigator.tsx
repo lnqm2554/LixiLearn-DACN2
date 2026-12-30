@@ -97,7 +97,7 @@ export default function RootNavigator() {
         component={LeaderboardScreen}
         options={{
           title: 'Bảng vàng',
-          headerTitle: 'Thi đua Lớp 23SE5 🏆',
+          headerTitle: 'Bảng xếp hạng 🏆',
           tabBarAccessibilityLabel: 'Bảng xếp hạng',
           tabBarIcon: ({ color, size }) => <Trophy color={color} size={size - 2} />,
         }}

@@ -1,17 +1,22 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from typing import Literal
+import logging
 import os
+import tempfile
+import threading
+from typing import Literal
+
 import joblib
 import numpy as np
 import pandas as pd
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 app = FastAPI(
     title="LixiLearn AI Personalization Service",
-    description="Microservice dự đoán khả năng hoàn thành bài học và gợi ý lộ trình bằng Random Forest (Đã tối ưu)",
-    version="2.0.0"
+    description="Dịch vụ gợi ý học tập và nhận transcript tiếng Anh cho LixiLearn.",
+    version="2.1.0"
 )
+logger = logging.getLogger(__name__)
 
 cors_origins = [
     origin.strip()
@@ -30,6 +35,22 @@ app.add_middleware(
 # Đường dẫn model đã train
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model.pkl")
 pipeline_bundle = None
+speech_model = None
+speech_model_lock = threading.Lock()
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "tiny.en")
+MAX_AUDIO_UPLOAD_BYTES = 10 * 1024 * 1024
+AUDIO_SUFFIXES = {
+    "application/octet-stream": ".m4a",
+    "audio/aac": ".aac",
+    "audio/m4a": ".m4a",
+    "audio/mp4": ".m4a",
+    "audio/mpeg": ".mp3",
+    "audio/ogg": ".ogg",
+    "audio/wav": ".wav",
+    "audio/webm": ".webm",
+    "audio/x-m4a": ".m4a",
+    "audio/x-wav": ".wav",
+}
 
 def load_ai_model():
     global pipeline_bundle
@@ -65,6 +86,49 @@ class PredictionOutput(BaseModel):
     model_version: str
     key_factor: str
 
+
+class TranscriptionOutput(BaseModel):
+    transcript: str
+
+
+def get_speech_model():
+    global speech_model
+    if speech_model is None:
+        with speech_model_lock:
+            if speech_model is None:
+                from faster_whisper import WhisperModel
+
+                speech_model = WhisperModel(
+                    WHISPER_MODEL,
+                    device="cpu",
+                    compute_type="int8",
+                )
+    return speech_model
+
+
+def transcribe_audio_file(path: str, mode: str, target_text: str) -> str:
+    options = {
+        "language": "en",
+        "beam_size": 1,
+        "condition_on_previous_text": False,
+        "vad_filter": True,
+    }
+    if mode == "word":
+        options.update(
+            beam_size=5,
+            initial_prompt=target_text,
+            hotwords=target_text,
+            vad_filter=False,
+        )
+
+    segments, _ = get_speech_model().transcribe(path, **options)
+    return " ".join(
+        segment.text.strip()
+        for segment in segments
+        if segment.text.strip()
+    ).strip()
+
+
 @app.get("/")
 def health_check():
     return {
@@ -74,6 +138,57 @@ def health_check():
         "model_type": "Tuned Random Forest (GridSearchCV)",
         "features_count": len(pipeline_bundle['feature_names']) if pipeline_bundle else 0
     }
+
+
+@app.post("/transcribe", response_model=TranscriptionOutput)
+def transcribe_speech(
+    audio: UploadFile = File(...),
+    mode: Literal["word", "sentence"] = Form(...),
+    target_text: str = Form(..., min_length=1, max_length=200),
+):
+    temp_path = None
+    try:
+        target_text = target_text.strip()
+        if not target_text:
+            raise HTTPException(status_code=422, detail="Nội dung luyện tập không được để trống.")
+
+        content_type = (audio.content_type or "").split(";", 1)[0].strip().lower()
+        suffix = AUDIO_SUFFIXES.get(content_type)
+        if suffix is None:
+            raise HTTPException(
+                status_code=415,
+                detail="Định dạng âm thanh không được hỗ trợ.",
+            )
+
+        content = audio.file.read(MAX_AUDIO_UPLOAD_BYTES + 1)
+        if not content:
+            raise HTTPException(status_code=422, detail="Bản ghi âm trống.")
+        if len(content) > MAX_AUDIO_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Bản ghi quá lớn. Hãy ghi âm ngắn hơn rồi thử lại.",
+            )
+
+        try:
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temp_file:
+                temp_file.write(content)
+                temp_path = temp_file.name
+            transcript = transcribe_audio_file(temp_path, mode, target_text)
+        except Exception as error:
+            logger.exception("Speech transcription failed")
+            raise HTTPException(
+                status_code=503,
+                detail="Dịch vụ nhận dạng giọng nói chưa sẵn sàng. Hãy thử lại sau.",
+            ) from error
+        return TranscriptionOutput(transcript=transcript)
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except FileNotFoundError:
+                pass
+        audio.file.close()
+
 
 @app.post("/predict", response_model=PredictionOutput)
 def predict_learning_performance(payload: FeatureInput):

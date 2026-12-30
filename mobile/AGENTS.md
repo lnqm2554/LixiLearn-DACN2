@@ -37,6 +37,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- `expo-speech-recognition` requires a development build; verify microphone and speech permissions on device.
+- Expo Go only includes its bundled native modules. Prefer Expo Go-compatible Expo modules when the app must run in Expo Go.
+- `expo-audio` is included in Expo Go. Speech practice records with it and sends audio to the project AI service; avoid reintroducing `expo-speech-recognition`, which requires a development build.
+- Use `src/utils/speechVoice.ts` in speech screens so English TTS selects an installed English voice instead of relying on the device locale.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md

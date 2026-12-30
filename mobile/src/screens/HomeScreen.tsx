@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView } from 'react-native';
 import { useUserStore } from '../store/useUserStore';
-import { Flame, Sparkles, Award, BookHeart, Clock, ArrowRight } from 'lucide-react-native';
+import { Flame, Sparkles, Award, Clock, ArrowRight } from 'lucide-react-native';
 import { theme } from '../constants/theme';
 
 interface HomeScreenProps {
@@ -76,16 +76,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         </TouchableOpacity>
       </View>
 
-      {/* Study Method Explanation Card */}
-      <View style={styles.infoCard}>
-        <View style={styles.infoHeader}>
-          <BookHeart size={18} color={theme.colors.primary} />
-          <Text style={styles.infoTitle}>Nhịp điệu học thông minh (SRS SM-2)</Text>
-        </View>
-        <Text style={styles.infoBody}>
-          Hệ thống sẽ đồng hành và tự khắc ghi chu kỳ ôn tập riêng biệt dựa trên cảm nhận độ dễ của bạn.
-        </Text>
-      </View>
     </ScrollView>
   );
 }
@@ -216,28 +206,5 @@ const styles = StyleSheet.create({
     color: '#FFFDF9',
     fontSize: 15,
     fontWeight: '700',
-  },
-  infoCard: {
-    backgroundColor: '#F5EFEB',
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  infoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
-  },
-  infoTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.colors.accent,
-  },
-  infoBody: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
   },
 });

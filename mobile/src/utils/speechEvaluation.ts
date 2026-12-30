@@ -123,23 +123,3 @@ export function evaluateTranscriptMatch(
     feedbackText: feedback,
   };
 }
-
-export function getSpeechRecognitionErrorMessage(errorCode: string): string {
-  switch (errorCode) {
-    case 'not-allowed':
-    case 'service-not-allowed':
-      return 'Cần cấp quyền micro và cho phép dịch vụ nhận dạng giọng nói.';
-    case 'network':
-      return 'Không thể kết nối dịch vụ nhận dạng giọng nói. Kiểm tra Internet hoặc thử trình duyệt Chrome/Edge; trên điện thoại nên dùng development build Android/iOS.';
-    case 'no-speech':
-      return 'Không nghe thấy giọng nói. Hãy nói rõ hơn, gần micro và thử lại.';
-    case 'audio-capture':
-      return 'Không tìm thấy micro hoặc micro đang được ứng dụng khác sử dụng.';
-    case 'aborted':
-      return 'Phiên nhận dạng đã bị hủy. Hãy thử lại.';
-    case 'language-not-supported':
-      return 'Ngôn ngữ en-US không khả dụng trên dịch vụ nhận dạng hiện tại.';
-    default:
-      return `Nhận dạng giọng nói gặp lỗi (${errorCode}). Hãy thử lại.`;
-  }
-}

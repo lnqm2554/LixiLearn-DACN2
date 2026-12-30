@@ -13,6 +13,10 @@ import { useUserStore } from '../store/useUserStore';
 import { calculateSRS } from '../utils/srs';
 import { getPersonalizedRecommendation, PredictionResponse } from '../services/aiService';
 import { TOPICS } from '../constants/mockCards';
+import {
+  ENGLISH_VOICE_UNAVAILABLE_MESSAGE,
+  findEnglishVoice,
+} from '../utils/speechVoice';
 import { getNextCardIndex } from '../utils/studyRecommendations';
 import {
   getStudyStatus,
@@ -66,6 +70,7 @@ export default function StudyScreen() {
   const [isFlipped, setIsFlipped] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<PredictionResponse | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
 
   const cardStartTimeRef = useRef<number>(Date.now());
   const topicCards =
@@ -125,6 +130,27 @@ export default function StudyScreen() {
     setIsFlipped(false);
     setAiSuggestion(null);
     setView('flashcards');
+  };
+
+  const handleSpeakWord = async () => {
+    try {
+      await Speech.stop();
+      const englishVoice = findEnglishVoice(await Speech.getAvailableVoicesAsync());
+      if (!englishVoice) {
+        setSpeechError(ENGLISH_VOICE_UNAVAILABLE_MESSAGE);
+        return;
+      }
+
+      setSpeechError(null);
+      Speech.speak(currentCard.word, {
+        language: englishVoice.language,
+        voice: englishVoice.identifier,
+        rate: 0.88,
+      });
+    } catch (error) {
+      console.error('[Speech] Unable to load an English voice:', error);
+      setSpeechError('Không thể tải giọng đọc tiếng Anh trên thiết bị.');
+    }
   };
 
   const handleSkipCard = () => {
@@ -516,13 +542,14 @@ export default function StudyScreen() {
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel={`Nghe phát âm ${currentCard.word}`}
-                    onPress={() => Speech.speak(currentCard.word, { language: 'en-US', rate: 0.88 })}
+                    onPress={handleSpeakWord}
                     style={styles.audioPreview}
                   >
                     <Volume2 size={16} color={theme.colors.primary} />
                     <Text style={styles.audioText}>Nghe từ</Text>
                   </TouchableOpacity>
                 </View>
+                {speechError && <Text style={styles.speechErrorText}>{speechError}</Text>}
 
                 <TouchableOpacity
                   accessibilityRole="button"
@@ -1267,6 +1294,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.primary,
     fontWeight: '600',
+  },
+  speechErrorText: {
+    color: '#B91C1C',
+    fontSize: 12,
+    marginTop: 8,
+    textAlign: 'center',
   },
   cardBackContent: {
     marginVertical: 14,

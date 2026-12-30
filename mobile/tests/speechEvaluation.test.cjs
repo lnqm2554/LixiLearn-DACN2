@@ -11,7 +11,7 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const evaluationModule = { exports: {} };
 new Function('module', 'exports', compiled)(evaluationModule, evaluationModule.exports);
-const { evaluateTranscriptMatch, getSpeechRecognitionErrorMessage } = evaluationModule.exports;
+const { evaluateTranscriptMatch } = evaluationModule.exports;
 const sentencesSourcePath = path.join(__dirname, '..', 'src', 'constants', 'speakingSentences.ts');
 const sentencesSource = fs.readFileSync(sentencesSourcePath, 'utf8');
 const compiledSentences = ts.transpileModule(sentencesSource, {
@@ -28,7 +28,7 @@ test('exact recognized text receives a full text-match score', () => {
   assert.equal(result.accuracyGrade, 'excellent');
 });
 
-test('empty or inaccurate transcript does not qualify as a pronunciation reward', () => {
+test('empty or inaccurate transcript does not meet the reward threshold', () => {
   assert.equal(evaluateTranscriptMatch('', 'microservice').similarityScore, 0);
   assert.ok(evaluateTranscriptMatch('service', 'microservice').similarityScore < 70);
 });
@@ -62,22 +62,28 @@ test('does not give a high score when a multi-word transcript contains only part
   assert.equal(result.similarityScore, 60);
 });
 
-test('provides exactly three selectable multi-word speaking examples', () => {
-  assert.equal(SPEAKING_SENTENCES.length, 3);
+test('provides several selectable sentence examples for every vocabulary topic', () => {
+  const expectedCounts = {
+    it: 10,
+    communication: 10,
+    academic: 10,
+    workplace: 10,
+  };
+  const sentenceIds = new Set();
+
+  assert.equal(SPEAKING_SENTENCES.length, 40);
   for (const sentence of SPEAKING_SENTENCES) {
+    assert.ok(Object.hasOwn(expectedCounts, sentence.topic));
+    expectedCounts[sentence.topic] -= 1;
+    assert.ok(!sentenceIds.has(sentence.id), `Duplicate sentence id: ${sentence.id}`);
+    sentenceIds.add(sentence.id);
     assert.ok(sentence.text.trim().split(/\s+/).length >= 2);
     assert.ok(sentence.meaningVi.length > 0);
   }
-});
-
-test('maps browser speech recognition network errors to actionable guidance', () => {
-  const message = getSpeechRecognitionErrorMessage('network');
-  assert.match(message, /Internet/);
-  assert.match(message, /Chrome\/Edge/);
-});
-
-test('maps common recognition errors without exposing raw implementation details', () => {
-  assert.match(getSpeechRecognitionErrorMessage('not-allowed'), /quyền micro/);
-  assert.match(getSpeechRecognitionErrorMessage('no-speech'), /nghe thấy giọng nói/i);
-  assert.match(getSpeechRecognitionErrorMessage('audio-capture'), /micro/);
+  assert.deepEqual(expectedCounts, {
+    it: 0,
+    communication: 0,
+    academic: 0,
+    workplace: 0,
+  });
 });

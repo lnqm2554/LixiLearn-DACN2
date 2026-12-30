@@ -1,17 +1,25 @@
 import React, { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, TouchableOpacity, ScrollView } from 'react-native';
-import * as Speech from 'expo-speech';
 import {
-  ExpoSpeechRecognitionModule,
-  useSpeechRecognitionEvent,
-} from 'expo-speech-recognition';
+  AudioModule,
+  RecordingPresets,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from 'expo-audio';
+import * as Speech from 'expo-speech';
+import { File } from 'expo-file-system';
 import { useUserStore } from '../store/useUserStore';
+import { TOPICS } from '../constants/mockCards';
 import {
   evaluateTranscriptMatch,
-  getSpeechRecognitionErrorMessage,
   TranscriptMatchResult,
 } from '../utils/speechEvaluation';
+import { transcribeAudioFile } from '../services/aiService';
 import { SPEAKING_SENTENCES } from '../constants/speakingSentences';
+import {
+  ENGLISH_VOICE_UNAVAILABLE_MESSAGE,
+  findEnglishVoice,
+} from '../utils/speechVoice';
 import { Volume2, Mic, MicOff, RefreshCw, Sparkles, Award } from 'lucide-react-native';
 import { theme } from '../constants/theme';
 
@@ -21,56 +29,50 @@ export default function SpeakingScreen() {
   const { cards, addXP } = useUserStore();
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('word');
   const [selectedCardIndex, setSelectedCardIndex] = useState(0);
+  const [selectedSentenceTopic, setSelectedSentenceTopic] = useState('communication');
   const [selectedSentenceIndex, setSelectedSentenceIndex] = useState(0);
+  const [isStartingRecording, setIsStartingRecording] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcribedText, setTranscribedText] = useState('');
   const [evaluation, setEvaluation] = useState<TranscriptMatchResult | null>(null);
   const [recognitionError, setRecognitionError] = useState<string | null>(null);
   const hasReceivedReward = useRef(false);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const currentCard = cards[selectedCardIndex] || cards[0];
-  const currentSentence = SPEAKING_SENTENCES[selectedSentenceIndex];
+  const sentenceTopics = TOPICS.filter((topic) => topic.id !== 'all');
+  const topicSentences = SPEAKING_SENTENCES.filter(
+    (sentence) => sentence.topic === selectedSentenceTopic
+  );
+  const currentSentence = topicSentences[selectedSentenceIndex] ?? topicSentences[0];
+  const currentSentenceTopic = sentenceTopics.find(
+    (topic) => topic.id === selectedSentenceTopic
+  );
   const targetText = practiceMode === 'word' ? currentCard.word : currentSentence.text;
   const targetMeaning =
     practiceMode === 'word' ? currentCard.meaningVi : currentSentence.meaningVi;
 
-  useSpeechRecognitionEvent('result', (event) => {
-    if (!event.isFinal) return;
+  const handlePlayNativeAudio = async () => {
+    try {
+      await Speech.stop();
+      const englishVoice = findEnglishVoice(await Speech.getAvailableVoicesAsync());
+      if (!englishVoice) {
+        setRecognitionError(ENGLISH_VOICE_UNAVAILABLE_MESSAGE);
+        return;
+      }
 
-    const spoken = event.results[0]?.transcript.trim();
-    if (!spoken) {
-      setRecognitionError('Không nhận diện được lời nói. Hãy thử lại trong môi trường yên tĩnh hơn.');
-      return;
+      setRecognitionError(null);
+      Speech.speak(targetText, {
+        language: englishVoice.language,
+        voice: englishVoice.identifier,
+        pitch: 1.0,
+        rate: 0.85,
+      });
+    } catch (error) {
+      console.error('[Speech] Unable to load an English voice:', error);
+      setRecognitionError('Không thể tải giọng đọc tiếng Anh trên thiết bị.');
     }
-
-    setTranscribedText(spoken);
-    const result = evaluateTranscriptMatch(spoken, targetText);
-    setEvaluation(result);
-    setRecognitionError(null);
-    if (result.similarityScore >= 70 && !hasReceivedReward.current) {
-      addXP(20);
-      hasReceivedReward.current = true;
-    }
-  });
-
-  useSpeechRecognitionEvent('error', (event) => {
-    setRecognitionError(getSpeechRecognitionErrorMessage(event.error));
-    console.warn('[Speech Recognition] Recognition error:', event.error, event.message);
-    setIsRecording(false);
-  });
-
-  useSpeechRecognitionEvent('end', () => {
-    setIsRecording(false);
-  });
-
-  // Nghe phát âm chuẩn người bản xứ
-  const handlePlayNativeAudio = () => {
-    Speech.stop();
-    Speech.speak(targetText, {
-      language: 'en-US',
-      pitch: 1.0,
-      rate: 0.85,
-    });
   };
 
   const resetPracticeResult = () => {
@@ -80,72 +82,129 @@ export default function SpeakingScreen() {
     hasReceivedReward.current = false;
   };
 
+  const finishRecording = async () => {
+    setIsRecording(false);
+    setIsTranscribing(true);
+    let recordingUri: string | null = null;
+    try {
+      try {
+        await recorder.stop();
+      } finally {
+        recordingUri = recorder.uri;
+        await setAudioModeAsync({ allowsRecording: false });
+      }
+      if (!recordingUri) {
+        throw new Error('Không lưu được bản ghi. Hãy thử ghi âm lại.');
+      }
+
+      const spoken = (await transcribeAudioFile(recordingUri, practiceMode, targetText)).trim();
+      if (!spoken) {
+        setRecognitionError('Không nhận diện được lời nói. Hãy thử lại ở nơi yên tĩnh hơn.');
+        return;
+      }
+
+      setTranscribedText(spoken);
+      const result = evaluateTranscriptMatch(spoken, targetText);
+      setEvaluation(result);
+      setRecognitionError(null);
+      if (result.similarityScore >= 70 && !hasReceivedReward.current) {
+        addXP(20);
+        hasReceivedReward.current = true;
+      }
+    } catch (error) {
+      console.error('[Speech Recognition] Unable to transcribe recording:', error);
+      setRecognitionError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể nhận dạng bản ghi. Hãy thử lại.'
+      );
+    } finally {
+      if (Platform.OS !== 'web' && recordingUri) {
+        try {
+          new File(recordingUri).delete();
+        } catch (error) {
+          console.warn('[Speech Recognition] Unable to delete cached recording:', error);
+        }
+      }
+      setIsTranscribing(false);
+    }
+  };
+
   const handleSelectMode = (mode: PracticeMode) => {
-    if (isRecording || mode === practiceMode) return;
+    if (isStartingRecording || isRecording || isTranscribing || mode === practiceMode) return;
     setPracticeMode(mode);
     resetPracticeResult();
   };
 
   const handleSelectSentence = (index: number) => {
-    if (isRecording || index === selectedSentenceIndex) return;
+    if (
+      isStartingRecording ||
+      isRecording ||
+      isTranscribing ||
+      index === selectedSentenceIndex
+    ) return;
     setSelectedSentenceIndex(index);
+    resetPracticeResult();
+  };
+
+  const handleSelectSentenceTopic = (topic: string) => {
+    if (
+      isStartingRecording ||
+      isRecording ||
+      isTranscribing ||
+      topic === selectedSentenceTopic
+    ) return;
+    setSelectedSentenceTopic(topic);
+    setSelectedSentenceIndex(0);
     resetPracticeResult();
   };
 
   const handleToggleRecord = async () => {
     if (isRecording) {
-      ExpoSpeechRecognitionModule.stop();
+      await finishRecording();
       return;
     }
+    if (isStartingRecording || isTranscribing) return;
 
     setRecognitionError(null);
     resetPracticeResult();
-
-    if (Platform.OS === 'web') {
-      const speechGlobals = globalThis as typeof globalThis & {
-        SpeechRecognition?: unknown;
-        webkitSpeechRecognition?: unknown;
-      };
-      if (!speechGlobals.SpeechRecognition && !speechGlobals.webkitSpeechRecognition) {
-        setRecognitionError(
-          'Trình duyệt này không hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome/Edge hoặc chạy development build Android/iOS.'
-        );
-        return;
-      }
-      if (navigator.onLine === false) {
-        setRecognitionError('Thiết bị đang ngoại tuyến. Kết nối Internet rồi thử lại.');
-        return;
-      }
-    }
+    setIsStartingRecording(true);
 
     try {
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      const permission = await AudioModule.requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        setRecognitionError('Bạn cần cấp quyền micro và nhận dạng giọng nói để tiếp tục.');
+        setRecognitionError('Bạn cần cấp quyền micro để tiếp tục luyện nói.');
         return;
       }
 
-      ExpoSpeechRecognitionModule.start({
-        lang: 'en-US',
-        interimResults: false,
-        maxAlternatives: 1,
-        continuous: false,
-      });
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
       setIsRecording(true);
     } catch (error) {
-      console.error('[Speech Recognition] Unable to start recognition:', error);
-      setRecognitionError('Không thể bắt đầu nhận dạng giọng nói. Hãy thử lại.');
+      console.error('[Speech Recognition] Unable to start recording:', error);
+      setRecognitionError(
+        error instanceof Error ? error.message : 'Không thể bắt đầu ghi âm. Hãy thử lại.'
+      );
+      try {
+        await setAudioModeAsync({ allowsRecording: false });
+      } catch (audioModeError) {
+        console.error('[Speech Recognition] Unable to restore audio mode:', audioModeError);
+      }
       setIsRecording(false);
+    } finally {
+      setIsStartingRecording(false);
     }
   };
 
   const handleNextTarget = () => {
+    if (isStartingRecording || isRecording || isTranscribing) return;
     resetPracticeResult();
     if (practiceMode === 'word') {
       setSelectedCardIndex((prev) => (prev + 1) % cards.length);
       return;
     }
-    setSelectedSentenceIndex((prev) => (prev + 1) % SPEAKING_SENTENCES.length);
+    setSelectedSentenceIndex((prev) => (prev + 1) % topicSentences.length);
   };
 
   return (
@@ -154,7 +213,7 @@ export default function SpeakingScreen() {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityState={{ selected: practiceMode === 'word' }}
-          disabled={isRecording}
+          disabled={isStartingRecording || isRecording || isTranscribing}
           style={[styles.modeButton, practiceMode === 'word' && styles.modeButtonActive]}
           onPress={() => handleSelectMode('word')}
         >
@@ -165,7 +224,7 @@ export default function SpeakingScreen() {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityState={{ selected: practiceMode === 'sentence' }}
-          disabled={isRecording}
+          disabled={isStartingRecording || isRecording || isTranscribing}
           style={[styles.modeButton, practiceMode === 'sentence' && styles.modeButtonActive]}
           onPress={() => handleSelectMode('sentence')}
         >
@@ -177,28 +236,59 @@ export default function SpeakingScreen() {
 
       {practiceMode === 'sentence' && (
         <View style={styles.sentencePicker}>
-          {SPEAKING_SENTENCES.map((sentence, index) => (
-            <TouchableOpacity
-              key={sentence.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: selectedSentenceIndex === index }}
-              disabled={isRecording}
-              style={[
-                styles.sentenceChoice,
-                selectedSentenceIndex === index && styles.sentenceChoiceActive,
-              ]}
-              onPress={() => handleSelectSentence(index)}
-            >
-              <Text
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.sentenceTopicList}
+          >
+            {sentenceTopics.map((topic) => (
+              <TouchableOpacity
+                key={topic.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedSentenceTopic === topic.id }}
+                disabled={isStartingRecording || isRecording || isTranscribing}
                 style={[
-                  styles.sentenceChoiceText,
-                  selectedSentenceIndex === index && styles.sentenceChoiceTextActive,
+                  styles.sentenceTopicChoice,
+                  selectedSentenceTopic === topic.id && styles.sentenceTopicChoiceActive,
                 ]}
+                onPress={() => handleSelectSentenceTopic(topic.id)}
               >
-                Câu {index + 1}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  style={[
+                    styles.sentenceTopicText,
+                    selectedSentenceTopic === topic.id && styles.sentenceTopicTextActive,
+                  ]}
+                >
+                  {topic.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          <View style={styles.sentenceChoices}>
+            {topicSentences.map((sentence, index) => (
+              <TouchableOpacity
+                key={sentence.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Chọn câu ${index + 1}`}
+                accessibilityState={{ selected: selectedSentenceIndex === index }}
+                disabled={isStartingRecording || isRecording || isTranscribing}
+                style={[
+                  styles.sentenceChoice,
+                  selectedSentenceIndex === index && styles.sentenceChoiceActive,
+                ]}
+                onPress={() => handleSelectSentence(index)}
+              >
+                <Text
+                  style={[
+                    styles.sentenceChoiceText,
+                    selectedSentenceIndex === index && styles.sentenceChoiceTextActive,
+                  ]}
+                >
+                  Câu {index + 1}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       )}
 
@@ -206,7 +296,7 @@ export default function SpeakingScreen() {
         <Text style={styles.topicBadge}>
           {practiceMode === 'word'
             ? currentCard.topic.toUpperCase()
-            : `CÂU MẪU ${selectedSentenceIndex + 1} / ${SPEAKING_SENTENCES.length}`}
+            : `${currentSentenceTopic?.name.toUpperCase()} · CÂU ${selectedSentenceIndex + 1} / ${topicSentences.length}`}
         </Text>
         <Text style={[styles.targetWord, practiceMode === 'sentence' && styles.targetSentence]}>
           {targetText}
@@ -220,7 +310,7 @@ export default function SpeakingScreen() {
           activeOpacity={0.85}
         >
           <Volume2 size={20} color="#FFFDF9" />
-          <Text style={styles.listenBtnText}>Nghe mẫu bản xứ (US)</Text>
+          <Text style={styles.listenBtnText}>Nghe mẫu tiếng Anh</Text>
         </TouchableOpacity>
       </View>
 
@@ -229,14 +319,21 @@ export default function SpeakingScreen() {
         <Text style={styles.instructionTitle}>Bây giờ đến lượt bạn!</Text>
         <Text style={styles.instructionSub}>
           {practiceMode === 'word'
-            ? 'Nói từ tiếng Anh sau khi cấp quyền micro. Ứng dụng sẽ đối chiếu transcript.'
-            : 'Đọc cả câu bằng tiếng Anh. Ứng dụng sẽ so khớp transcript của toàn câu.'}
+            ? 'Nói từ tiếng Anh sau khi cấp quyền micro. Bản ghi sẽ được gửi đến AI service để nhận transcript.'
+            : 'Đọc cả câu bằng tiếng Anh. AI service sẽ nhận transcript để ứng dụng so khớp.'}
         </Text>
 
         {/* Big Animated Mic Button */}
         <View style={styles.micWrapper}>
           <TouchableOpacity
-            style={[styles.micBtn, isRecording && styles.micBtnRecording]}
+            accessibilityRole="button"
+            accessibilityLabel={isRecording ? 'Dừng ghi âm' : 'Bắt đầu ghi âm'}
+            disabled={isStartingRecording || isTranscribing}
+            style={[
+              styles.micBtn,
+              isRecording && styles.micBtnRecording,
+              (isStartingRecording || isTranscribing) && styles.micBtnDisabled,
+            ]}
             onPress={handleToggleRecord}
             activeOpacity={0.8}
           >
@@ -249,7 +346,13 @@ export default function SpeakingScreen() {
         </View>
 
         <Text style={styles.recordStatusText}>
-          {isRecording ? '🎙️ Đang lắng nghe giọng bạn...' : 'Chạm vào micro để bắt đầu nói'}
+          {isStartingRecording
+            ? 'Đang chuẩn bị micro...'
+            : isRecording
+            ? '🎙️ Đang ghi âm... chạm lại để nhận dạng'
+            : isTranscribing
+              ? 'Đang gửi bản ghi đến AI service để nhận dạng...'
+              : 'Chạm vào micro để bắt đầu nói'}
         </Text>
         {recognitionError && (
           <Text style={styles.errorText}>{recognitionError}</Text>
@@ -344,12 +447,40 @@ const styles = StyleSheet.create({
   },
   sentencePicker: {
     width: '100%',
-    flexDirection: 'row',
-    gap: 8,
     marginBottom: 14,
   },
+  sentenceTopicList: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 10,
+  },
+  sentenceTopicChoice: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  sentenceTopicChoiceActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryLight,
+  },
+  sentenceTopicText: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  sentenceTopicTextActive: {
+    color: theme.colors.primary,
+  },
+  sentenceChoices: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   sentenceChoice: {
-    flex: 1,
+    minWidth: 68,
     alignItems: 'center',
     paddingVertical: 9,
     borderRadius: 12,
@@ -467,6 +598,9 @@ const styles = StyleSheet.create({
   micBtnRecording: {
     backgroundColor: '#DC2626',
     transform: [{ scale: 1.08 }],
+  },
+  micBtnDisabled: {
+    opacity: 0.6,
   },
   recordStatusText: {
     fontSize: 13,

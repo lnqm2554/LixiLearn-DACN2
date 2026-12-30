@@ -15,6 +15,10 @@ services:
     environment:
       CORS_ORIGINS: ${AI_ALLOWED_ORIGINS:?Set AI_ALLOWED_ORIGINS to the deployed web app origin}
       PYTHONDONTWRITEBYTECODE: "1"
+      HF_HOME: /models/huggingface
+      WHISPER_MODEL: ${WHISPER_MODEL:-tiny.en}
+    volumes:
+      - whisper-model-cache:/models
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -33,3 +37,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+volumes:
+  whisper-model-cache:

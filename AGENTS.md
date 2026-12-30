@@ -53,7 +53,7 @@ Hệ thống kết hợp 3 trụ cột kỹ thuật - nghiệp vụ chính:
   * State Management: `zustand` (nhẹ, module hóa cao).
   * Storage: `@react-native-async-storage/async-storage` qua Zustand persist.
   * Icons & UI: `lucide-react-native`, `react-native-svg`.
-  * Speech: `expo-speech` phát âm mẫu; `expo-speech-recognition` nhận dạng lời nói trên web/native.
+  * Speech: `expo-speech` phát âm mẫu; `expo-audio` ghi âm trong Expo Go và gửi tới AI service để nhận transcript bằng Faster-Whisper.
   * Networking: `axios`.
 * **AI Microservice:**
   * Framework: **FastAPI** + **Uvicorn** (Python 3.11).
@@ -81,8 +81,8 @@ DACN2_Project/
 ├── De_cuong_DACN2.docx          # Bản word đề cương chính thức nộp khoa
 ├── ai-service/                  # Dịch vụ Python AI Microservice
 │   ├── Dockerfile               # Python 3.11-slim container build
-│   ├── requirements.txt         # fastapi, uvicorn, scikit-learn, pandas, numpy, pydantic
-│   └── main.py                  # Điểm khởi chạy FastAPI: /health, /predict
+│   ├── requirements.txt         # fastapi, uvicorn, scikit-learn, faster-whisper, python-multipart
+│   └── main.py                  # Điểm khởi chạy FastAPI: /, /predict, /transcribe
 ├── mobile/                      # Ứng dụng di động React Native (Expo)
 │   ├── App.tsx                  # Màn hình demo Flashcard SM-2 + Gamification Header
 │   ├── Dockerfile & .dockerignore
@@ -112,7 +112,7 @@ DACN2_Project/
 ## 5. Tiến Độ Hiện Tại & Những Việc Đã Hoàn Thành (Current State)
 1. Đã phân tích toàn bộ yêu cầu trong `De_cuong_DACN2.docx`.
 2. Đã khởi tạo hoàn chỉnh source code React Native bằng Expo SDK (TypeScript) trong `mobile/`.
-3. Các thư viện chính hiện có: React Navigation, Zustand, Axios, Lucide Icons, Async Storage, React-Native-Web, expo-speech và expo-speech-recognition.
+3. Các thư viện chính hiện có: React Navigation, Zustand, Axios, Lucide Icons, Async Storage, React-Native-Web, expo-speech và expo-audio.
 4. Đã tách và module hóa cấu trúc giao diện hoàn chỉnh (`src/screens/HomeScreen.tsx`, `src/screens/StudyScreen.tsx`, `src/screens/ProfileScreen.tsx`, `src/navigation/RootNavigator.tsx`) với phong cách **Warm Vanilla & Terracotta** dịu mắt.
 5. Đã lập trình thuật toán SuperMemo SM-2 tại `mobile/src/utils/srs.ts` và tích hợp vào màn hình ôn tập `StudyScreen`.
 6. **Mô hình Học máy Machine Learning:**
@@ -127,10 +127,13 @@ DACN2_Project/
    * `StudyScreen` tự động đo lường thời gian phản xạ (`avg_response_time_ms`), độ chính xác thực nghiệm, và gửi lên mô hình Random Forest.
    * Hiển thị thẻ phân tích AI trực quan với tỷ lệ độ chắc chắn (%) và tự động đề xuất lộ trình (`challenge_mode`, `review_now`, hoặc `normal_schedule`).
 9. **Đã tích hợp Module luyện nói và nhận dạng transcript:**
-   * `expo-speech` phát âm mẫu và `expo-speech-recognition` nhận dạng lời nói trên web/native.
-   * Tab hỗ trợ luyện từ trong kho flashcard và 3 câu mẫu trong `speakingSentences.ts`; transcript câu được so khớp theo chỉnh sửa từ, còn từ đơn dùng Levenshtein ký tự.
+   * `StudyScreen` và `SpeakingScreen` dùng chung `speechVoice.ts` để chọn voice tiếng Anh đã cài; `expo-audio` ghi âm qua Expo Go và gửi audio dạng URI-backed multipart cùng mode và từ/câu mục tiêu tới endpoint `/transcribe`.
+   * Faster-Whisper (`tiny.en`) nhận dạng trong container; audio không gửi tới dịch vụ nhận dạng bên thứ ba, model được cache trong Docker volume `whisper-model-cache`.
+   * Backend có decoder mode `word` (VAD tắt, target làm prompt/hotword, beam size 5) riêng với decoder mode `sentence` (VAD bật, cấu hình câu hiện tại).
+   * Nếu thiết bị chưa có voice tiếng Anh, app báo hướng dẫn cài thay vì fallback sang giọng tiếng Việt.
+   * Tab hỗ trợ luyện từ trong kho flashcard và 40 câu mẫu thuộc 4 chủ đề trong `speakingSentences.ts`; transcript câu được so khớp theo chỉnh sửa từ, còn từ đơn dùng Levenshtein ký tự.
    * So sánh transcript là độ khớp văn bản, chưa phải phân tích âm vị/phát âm từ tín hiệu âm thanh.
-   * Native speech recognition cần development build và quyền micro/nhận dạng; không chạy trên Expo Go.
+   * Cần quyền micro, kết nối đến AI service và Internet khi tải model lần đầu; audio bị giới hạn 10 MB.
    * Đưa tab **"Luyện nói"** vào thanh điều hướng chính `RootNavigator.tsx`.
 10. **Gamification & bảng xếp hạng Firestore realtime:**
     * `LeaderboardScreen.tsx` hiển thị podium, thứ hạng và bộ lọc XP tuần/toàn khóa từ collection `leaderboard/{uid}`.
@@ -141,7 +144,7 @@ DACN2_Project/
     * Bổ sung kho từ vào tài khoản cũ bằng ID, giữ nguyên tiến độ SM-2 đã có; bộ lọc chủ đề vẫn tương thích với AI Random Forest.
 12. SM-2 đồng bộ repetition/reset đúng khi trả lời sai; state học, XP và lịch sử XP được persist cục bộ.
 13. Gợi ý AI ảnh hưởng thứ tự thẻ tiếp theo; app hiển thị rõ fallback khi API không khả dụng. Compose phát triển dùng CORS wildcard không credentials; Compose production vẫn yêu cầu allowlist origin cụ thể. Dự đoán đã xác minh chạy với Random Forest sau khi tạo lại container. URL AI cấu hình qua `EXPO_PUBLIC_AI_SERVICE_URL`.
-14. Luyện nói dùng native/web speech recognition thật; hỗ trợ mục tiêu từ đơn hoặc 3 câu mẫu, XP chỉ thưởng khi transcript thật đạt ngưỡng. Phần chấm hiện so khớp văn bản, chưa phân tích âm vị.
+14. Tab học từ vựng và luyện nói dùng voice tiếng Anh đã cài để đọc từ; luyện nói ghi âm bằng `expo-audio` trong Expo Go, nhận transcript qua Faster-Whisper của AI service; XP chỉ thưởng khi transcript đạt ngưỡng. Phần chấm hiện so khớp văn bản, chưa phân tích âm vị.
 15. Streak tăng tối đa một lần mỗi ngày. Bảng xếp hạng tuần/toàn thời gian khác nhau; dữ liệu người học khác vẫn là mẫu.
 16. Đã thêm kiểm thử cho SM-2, store persistence, AI client/API validation, transcript matching, weekly XP và daily streak.
 17. Tab bar dùng safe-area inset, nhãn rút gọn ở màn hình hẹp, có accessibility labels và kiểm thử layout; xác minh web ở viewport 320px. Thiết bị thật vẫn cần kiểm tra thủ công.
@@ -164,7 +167,7 @@ DACN2_Project/
 docker ps
 
 # Chạy AI service (nếu chưa bật):
-docker compose up -d ai-service
+docker compose up -d --build ai-service
 
 # Kiểm tra log AI service:
 docker compose logs -f ai-service
@@ -185,7 +188,7 @@ Invoke-RestMethod -Uri http://localhost:8000/predict -Method Post -Body $body -C
 ```bash
 cd mobile
 npx expo start
-# Nhấn 'w' để test trên web. Native speech recognition cần development build, không chạy trong Expo Go.
+# Nhấn 'w' để test trên web. Luyện nói trong Expo Go cần AI service và quyền micro.
 ```
 
 ---
@@ -197,7 +200,7 @@ Khi nhận tiếp công việc từ người dùng, Agent hãy ưu tiên thực 
 1. **Firebase / Android thật:** kiểm thử thủ công signup/login, khôi phục tiến độ, cách ly hai tài khoản và cập nhật leaderboard; quy trình xóa tài khoản chưa triển khai.
 2. **AI thực nghiệm:** thay hoặc bổ sung dataset mô phỏng bằng dữ liệu benchmark/ẩn danh có nguồn gốc; đánh giá mô hình trên tập độc lập trước khi dùng metric như kết quả thực tế.
 3. **Đánh giá phát âm:** transcript matching hiện không đánh giá âm vị; cần mô hình/dịch vụ pronunciation assessment nếu đề tài yêu cầu phân tích phát âm ở mức âm thanh.
-4. **Native release:** tạo development/release build và xác minh quyền mic, speech service, lưu trữ trên thiết bị thật Android/iOS. Không thể xác minh luồng native chỉ bằng web export.
+4. **Native release:** tạo development/release build và xác minh quyền mic, ghi âm, lưu trữ trên thiết bị thật Android/iOS. Không thể xác minh phần cứng chỉ bằng web export.
 5. **Hoàn thiện vận hành:** cấu hình hạ tầng production thật, HTTPS/reverse proxy, logging/monitoring, chống sửa điểm phía client và quy trình phát hành.
 
 ---

@@ -1,9 +1,13 @@
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
+import os
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
+from starlette.datastructures import Headers
 
 import main
 from main import FeatureInput, PredictionOutput, predict_learning_performance
@@ -164,6 +168,103 @@ class ModelStartupTests(unittest.TestCase):
         self.assertTrue(message.isascii())
         self.assertIn("using heuristic fallback", message)
         self.assertIn("\\u6a21", message)
+
+
+class TranscriptionTests(unittest.TestCase):
+    @staticmethod
+    def make_upload(content, content_type="audio/mp4"):
+        return UploadFile(
+            filename="speech.m4a",
+            file=BytesIO(content),
+            headers=Headers({"content-type": content_type}),
+        )
+
+    def test_transcribes_supported_audio_and_removes_temporary_file(self):
+        seen = {}
+
+        class FakeModel:
+            def transcribe(self, path, **options):
+                seen["path"] = path
+                with open(path, "rb") as audio_file:
+                    seen["audio"] = audio_file.read()
+                seen["options"] = options
+                return [
+                    SimpleNamespace(text=" hello"),
+                    SimpleNamespace(text=" world "),
+                ], None
+
+        upload = self.make_upload(b"audio bytes")
+        with patch.object(main, "get_speech_model", return_value=FakeModel()):
+            result = main.transcribe_speech(upload, "sentence", "hello world")
+
+        self.assertEqual(result.transcript, "hello world")
+        self.assertEqual(seen["audio"], b"audio bytes")
+        self.assertEqual(seen["options"]["language"], "en")
+        self.assertEqual(seen["options"]["beam_size"], 1)
+        self.assertTrue(seen["options"]["vad_filter"])
+        self.assertNotIn("hotwords", seen["options"])
+        self.assertFalse(os.path.exists(seen["path"]))
+        self.assertTrue(upload.file.closed)
+
+    def test_word_mode_uses_target_context_and_keeps_short_speech_out_of_vad(self):
+        seen = {}
+
+        class FakeModel:
+            def transcribe(self, path, **options):
+                seen["options"] = options
+                return [SimpleNamespace(text=" microservice ")], None
+
+        with patch.object(main, "get_speech_model", return_value=FakeModel()):
+            result = main.transcribe_speech(
+                self.make_upload(b"audio bytes"),
+                "word",
+                "microservice",
+            )
+
+        self.assertEqual(result.transcript, "microservice")
+        self.assertEqual(seen["options"]["initial_prompt"], "microservice")
+        self.assertEqual(seen["options"]["hotwords"], "microservice")
+        self.assertEqual(seen["options"]["beam_size"], 5)
+        self.assertFalse(seen["options"]["vad_filter"])
+
+    def test_rejects_unsupported_audio_format(self):
+        upload = self.make_upload(b"audio bytes", "text/plain")
+        with self.assertRaises(HTTPException) as error:
+            main.transcribe_speech(upload, "sentence", "hello world")
+
+        self.assertEqual(error.exception.status_code, 415)
+        self.assertTrue(upload.file.closed)
+
+    def test_rejects_empty_and_oversized_recordings(self):
+        with self.assertRaises(HTTPException) as empty_error:
+            main.transcribe_speech(self.make_upload(b""), "sentence", "hello world")
+        self.assertEqual(empty_error.exception.status_code, 422)
+
+        with patch.object(main, "MAX_AUDIO_UPLOAD_BYTES", 4):
+            with self.assertRaises(HTTPException) as size_error:
+                main.transcribe_speech(
+                    self.make_upload(b"12345"),
+                    "sentence",
+                    "hello world",
+                )
+        self.assertEqual(size_error.exception.status_code, 413)
+
+    def test_model_failure_returns_service_unavailable_and_removes_audio_file(self):
+        temp_paths = []
+
+        def fail_transcription(path, mode, target_text):
+            temp_paths.append(path)
+            raise RuntimeError("model unavailable")
+
+        upload = self.make_upload(b"audio bytes")
+        with patch.object(main, "transcribe_audio_file", side_effect=fail_transcription):
+            with self.assertLogs("main", level="ERROR"):
+                with self.assertRaises(HTTPException) as error:
+                    main.transcribe_speech(upload, "sentence", "hello world")
+
+        self.assertEqual(error.exception.status_code, 503)
+        self.assertFalse(os.path.exists(temp_paths[0]))
+        self.assertTrue(upload.file.closed)
 
 
 if __name__ == "__main__":

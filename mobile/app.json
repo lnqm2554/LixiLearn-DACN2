@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "LixiLearn",
+    "slug": "lixilearn",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -24,17 +24,15 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-status-bar",
       [
-        "expo-speech-recognition",
+        "expo-audio",
         {
-          "microphonePermission": "Cho phép LixiLearn sử dụng micro để nhận dạng phần luyện nói.",
-          "speechRecognitionPermission": "Cho phép LixiLearn nhận dạng giọng nói tiếng Anh.",
-          "androidSpeechServicePackages": [
-            "com.google.android.googlequicksearchbox"
-          ]
+          "microphonePermission": "Cho phép LixiLearn ghi âm phần luyện nói.",
+          "recordAudioAndroid": true,
+          "enableBackgroundPlayback": false
         }
-      ],
-      "expo-status-bar"
+      ]
     ]
   }
 }

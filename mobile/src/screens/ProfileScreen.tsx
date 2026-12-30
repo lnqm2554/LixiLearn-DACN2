@@ -134,7 +134,6 @@ export default function ProfileScreen() {
       {/* Student/University Info */}
       <View style={styles.footerInfo}>
         <Text style={styles.footerUni}>Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn</Text>
-        <Text style={styles.footerSubject}>Lớp 23SE5 • Đồ án Chuyên ngành 2 (DACN2)</Text>
       </View>
     </ScrollView>
   );
@@ -319,10 +318,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: theme.colors.textSecondary,
-  },
-  footerSubject: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    marginTop: 2,
   },
 });
